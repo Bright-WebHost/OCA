@@ -1,0 +1,12 @@
+begin;
+create table if not exists public.menu (id integer primary key, category text not null, name text not null, notes text not null, prices jsonb not null, available boolean not null);
+create table if not exists public.dining_tables (id uuid primary key, name text not null unique);
+create table if not exists public.orders (id uuid primary key, table_name text not null, lines jsonb not null, total integer not null, status text not null check(status in ('New','Preparing','Served')), created_at timestamptz not null default now());
+create table if not exists public.staff (id uuid primary key references auth.users on delete cascade);
+alter table public.menu enable row level security;
+alter table public.dining_tables enable row level security;
+alter table public.orders enable row level security;
+alter table public.staff enable row level security;
+revoke all on public.menu,public.dining_tables,public.orders,public.staff from anon,authenticated;
+grant all on public.menu,public.dining_tables,public.orders,public.staff to service_role;
+commit;

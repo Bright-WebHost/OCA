@@ -1,0 +1,435 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  --navy: #4c2819;
+  --gold: #995c37;
+  --paper: #fcf7ed;
+  --line: #e5d5c6;
+  --ink: #382118;
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    16px/1.5 "Segoe UI",
+    Arial,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.45rem 0.85rem;
+}
+button:hover,
+a:hover {
+  color: #83591f;
+}
+button:disabled {
+  opacity: 0.6;
+}
+input,
+select {
+  border: 1px solid #afa693;
+  background: white;
+  padding: 0.7rem 0.85rem;
+  border-radius: 5px;
+  max-width: 100%;
+}
+input:focus-visible,
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 3px solid #b78945;
+  outline-offset: 2px;
+}
+.wrap {
+  width: min(1140px, 92vw);
+  margin: auto;
+}
+.mast {
+  background: #fffdfa;
+  border-bottom: 1px solid var(--line);
+}
+.mastInner,
+.row,
+.sectionHead,
+.cartLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.mastInner {
+  min-height: 72px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font:
+    bold 1.4rem Georgia,
+    serif;
+  text-decoration: none;
+}
+.brand img {
+  width: 45px;
+  border-radius: 100%;
+}
+.call {
+  font-weight: 600;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: var(--navy);
+  color: #fffaf0;
+  text-align: center;
+  padding: 3.2rem 0 3.7rem;
+  overflow: hidden;
+  border-bottom: 4px double #d7ac62;
+}
+.ornament {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, transparent, #4c2819 26%, #4c2819 74%, transparent),
+    none;
+  opacity: 0.42;
+}
+.hero .wrap {
+  width: min(580px, 78vw);
+  border: 1px solid #b68f54;
+  border-radius: 48% 48% 6px 6px / 58% 58% 6px 6px;
+  padding: 2.6rem 1rem 1.7rem;
+  background: var(--navy);
+  outline: 1px solid #9a7847;
+  outline-offset: 5px;
+}
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  line-height: 1.12;
+}
+h1 {
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+}
+.hero h1 {
+  font-size: clamp(3.2rem, 7vw, 5.6rem);
+}
+.heroSub {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 1.15rem;
+  margin-top: 0.5rem;
+}
+.eyebrow,
+.categoryList > label {
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: #80581d;
+}
+.hero .eyebrow {
+  color: #ecca8c;
+}
+.menuBody {
+  padding: 2.6rem 0 4rem;
+}
+.sectionHead {
+  margin-bottom: 1.5rem;
+}
+.sectionHead h2 {
+  font-size: 2.8rem;
+}
+.search {
+  width: min(300px, 100%);
+}
+.catalog {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: clamp(2rem, 5vw, 5rem);
+}
+.categoryList nav {
+  display: grid;
+  margin-top: 1rem;
+}
+.categoryList select {
+  display: none;
+}
+.categoryList button {
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  font-size: 0.95rem;
+}
+.categoryList button[aria-pressed="true"] {
+  border-left: 3px solid var(--gold);
+  background: #eee6d7;
+  font-weight: 650;
+}
+.dishGroup {
+  margin-bottom: 2.2rem;
+}
+.dishGroup h3 {
+  border-bottom: 2px solid #b49460;
+  padding-bottom: 0.7rem;
+  font-size: 1.65rem;
+}
+.dish,
+.editRow {
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 0;
+}
+.dish {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.dish h4,
+.editRow h4 {
+  font-size: 1.08rem;
+  font-weight: 620;
+}
+.dish p,
+.editRow p,
+.prices span,
+small {
+  color: #5b625e;
+  font-size: 0.9rem;
+}
+.prices {
+  text-align: right;
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.prices div {
+  white-space: nowrap;
+}
+.prices b {
+  font-variant-numeric: tabular-nums;
+}
+.prices button {
+  margin-left: 0.3rem;
+}
+.cart {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  box-shadow: 0 -3px 20px #1429411f;
+  padding: 1rem;
+  border-top: 3px solid var(--gold);
+  max-height: 45vh;
+  overflow: auto;
+}
+.cartLine {
+  justify-content: flex-end;
+  margin: 0.3rem 0;
+}
+.cartLine span {
+  margin-right: auto;
+}
+.primary {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
+  font-weight: 600;
+}
+.primary:hover {
+  color: #ffdc9d;
+}
+.card,
+.editForm {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1.4rem;
+  margin: 1rem 0;
+}
+.card h3 {
+  font-size: 1.65rem;
+}
+.card form {
+  margin-top: 1rem;
+}
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  margin: 1.5rem 0;
+}
+.tabs a {
+  padding: 0.75rem;
+  text-transform: capitalize;
+  text-decoration: none;
+}
+.tabs a[aria-current] {
+  border-bottom: 3px solid var(--gold);
+  font-weight: 700;
+}
+.filter,
+.card label,
+.editForm label,
+.login label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+.filter {
+  max-width: 450px;
+}
+.editRow .sectionHead {
+  margin: 0;
+}
+.editForm {
+  display: grid;
+  gap: 0.8rem;
+  max-width: 700px;
+}
+.editForm .row {
+  justify-content: start;
+}
+.editForm label:has([type="checkbox"]) {
+  display: block;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+.qr,
+.login form {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--navy);
+}
+.login form {
+  width: min(400px, 92vw);
+  padding: 2rem;
+}
+.login label,
+.login input {
+  width: 100%;
+}
+.login h1 {
+  font-size: 2.4rem;
+}
+footer {
+  background: var(--navy);
+  color: #fff;
+  padding: 2.5rem 0;
+}
+footer p {
+  margin: 0.3rem 0;
+}
+@media (max-width: 760px) {
+  .catalog {
+    display: block;
+  }
+  .categoryList nav {
+    display: none;
+  }
+  .categoryList select {
+    display: block;
+    width: 100%;
+    margin: 0.4rem 0 1.4rem;
+  }
+  .menuBody > .sectionHead {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .search {
+    width: 100%;
+  }
+  .hero {
+    padding: 2rem 0;
+  }
+  .hero .wrap {
+    padding: 2.2rem 0.5rem 1rem;
+  }
+  .menuBody {
+    padding-top: 1.6rem;
+  }
+  .prices {
+    display: grid;
+    gap: 0.15rem;
+  }
+  .mast .row {
+    gap: 0.6rem;
+  }
+  .brand {
+    font-size: 1.15rem;
+  }
+  .editForm .row {
+    flex-wrap: wrap;
+  }
+  .cartLine {
+    gap: 0.4rem;
+  }
+  .row.card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .sectionHead h2 {
+    font-size: 2.4rem;
+  }
+}
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printTarget,
+  .printTarget * {
+    visibility: visible;
+  }
+  .printTarget {
+    position: absolute;
+    inset: 1cm auto auto 1cm;
+    align-items: center;
+    justify-items: center;
+  }
+  .printTarget button,
+  .printTarget a {
+    display: none;
+  }
+}
+
+:root { --font-inter: "Segoe UI", Arial; --font-display: Georgia; }
+img[src="/oca.jpeg"] { object-fit: cover; clip-path: circle(44%); }

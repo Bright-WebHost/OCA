@@ -1,0 +1,1492 @@
+[
+  {
+    "id": 1,
+    "category": "Crunch Into Happiness",
+    "name": "French Fries",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 2,
+    "category": "Crunch Into Happiness",
+    "name": "Peri Peri French Fries",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 3,
+    "category": "Crunch Into Happiness",
+    "name": "Chicken Nuggets (4 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 4,
+    "category": "Crunch Into Happiness",
+    "name": "Cheese Chicken Kievos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 5,
+    "category": "Crunch Into Happiness",
+    "name": "Chicken Fingers (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 6,
+    "category": "Crunch Into Happiness",
+    "name": "Chicken Popcorn (15 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 7,
+    "category": "Crunch Into Happiness",
+    "name": "Chicken Strips (4 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 8,
+    "category": "Crunch Into Happiness",
+    "name": "Veg Loaded Fries",
+    "notes": "",
+    "prices": {
+      "Regular": 120
+    },
+    "available": true
+  },
+  {
+    "id": 9,
+    "category": "Crunch Into Happiness",
+    "name": "Chicken Loaded Fries",
+    "notes": "",
+    "prices": {
+      "Regular": 160
+    },
+    "available": true
+  },
+  {
+    "id": 10,
+    "category": "Burger Cravings",
+    "name": "Aloo Tikka Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 49
+    },
+    "available": true
+  },
+  {
+    "id": 11,
+    "category": "Burger Cravings",
+    "name": "Classic Veg Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 49
+    },
+    "available": true
+  },
+  {
+    "id": 12,
+    "category": "Burger Cravings",
+    "name": "Chicken Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 13,
+    "category": "Burger Cravings",
+    "name": "Tikka Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 14,
+    "category": "Burger Cravings",
+    "name": "Peri Peri Chicken Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 15,
+    "category": "Burger Cravings",
+    "name": "Peri Peri Veg Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 16,
+    "category": "Burger Cravings",
+    "name": "Zinger King Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 17,
+    "category": "Burger Cravings",
+    "name": "Peri Peri Zinger King Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 18,
+    "category": "Burger Cravings",
+    "name": "OCA Special Burger",
+    "notes": "",
+    "prices": {
+      "Regular": 129
+    },
+    "available": true
+  },
+  {
+    "id": 19,
+    "category": "Little Bites, Big Cravings",
+    "name": "Veg Momos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 20,
+    "category": "Little Bites, Big Cravings",
+    "name": "Paneer Momos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 21,
+    "category": "Little Bites, Big Cravings",
+    "name": "Chicken Momos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 22,
+    "category": "Little Bites, Big Cravings",
+    "name": "Peri Peri Chicken Momos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 23,
+    "category": "Little Bites, Big Cravings",
+    "name": "Tikka Momos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 89
+    },
+    "available": true
+  },
+  {
+    "id": 24,
+    "category": "Little Bites, Big Cravings",
+    "name": "Schezwan Momos (5 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 120
+    },
+    "available": true
+  },
+  {
+    "id": 25,
+    "category": "Sip Your Happiness",
+    "name": "Passion Fruit Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 26,
+    "category": "Sip Your Happiness",
+    "name": "Watermelon Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 27,
+    "category": "Sip Your Happiness",
+    "name": "Lime Mint Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 28,
+    "category": "Sip Your Happiness",
+    "name": "Green Apple Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 29,
+    "category": "Sip Your Happiness",
+    "name": "Strawberry Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 30,
+    "category": "Sip Your Happiness",
+    "name": "Rose Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 31,
+    "category": "Sip Your Happiness",
+    "name": "Blueberry Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 49
+    },
+    "available": true
+  },
+  {
+    "id": 32,
+    "category": "Sip Your Happiness",
+    "name": "Blue Curaçao Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 49
+    },
+    "available": true
+  },
+  {
+    "id": 33,
+    "category": "Sip Your Happiness",
+    "name": "Saudi Champion",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 34,
+    "category": "Wrapped With Love",
+    "name": "Veg Roll",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 35,
+    "category": "Wrapped With Love",
+    "name": "Chicken Roll",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 36,
+    "category": "Wrapped With Love",
+    "name": "Peri Peri Chicken Roll",
+    "notes": "",
+    "prices": {
+      "Regular": 89
+    },
+    "available": true
+  },
+  {
+    "id": 37,
+    "category": "Wrapped With Love",
+    "name": "Tikka Roll",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 38,
+    "category": "Wrapped With Love",
+    "name": "Zinger Roll",
+    "notes": "",
+    "prices": {
+      "Regular": 120
+    },
+    "available": true
+  },
+  {
+    "id": 39,
+    "category": "Between Two Slices",
+    "name": "Veg Sandwich",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 40,
+    "category": "Between Two Slices",
+    "name": "Chicken Sandwich",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 41,
+    "category": "Between Two Slices",
+    "name": "Peri Peri Chicken Sandwich",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 42,
+    "category": "Between Two Slices",
+    "name": "Zinger Sandwich",
+    "notes": "",
+    "prices": {
+      "Regular": 120
+    },
+    "available": true
+  },
+  {
+    "id": 43,
+    "category": "Street Food Stories",
+    "name": "Pani Puri (6 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 39
+    },
+    "available": true
+  },
+  {
+    "id": 44,
+    "category": "Street Food Stories",
+    "name": "Sev Puri",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 45,
+    "category": "Street Food Stories",
+    "name": "Dahi Puri",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 46,
+    "category": "Street Food Stories",
+    "name": "Masala Puri Bangalore Style",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 47,
+    "category": "A Slice of Craving",
+    "name": "Classic Veg Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 129
+    },
+    "available": true
+  },
+  {
+    "id": 48,
+    "category": "A Slice of Craving",
+    "name": "Paneer Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 139
+    },
+    "available": true
+  },
+  {
+    "id": 49,
+    "category": "A Slice of Craving",
+    "name": "Cheese Veg Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 169
+    },
+    "available": true
+  },
+  {
+    "id": 50,
+    "category": "A Slice of Craving",
+    "name": "Chicken Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 149
+    },
+    "available": true
+  },
+  {
+    "id": 51,
+    "category": "A Slice of Craving",
+    "name": "Peri Peri Chicken Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 169
+    },
+    "available": true
+  },
+  {
+    "id": 52,
+    "category": "A Slice of Craving",
+    "name": "Cheese Chicken Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 179
+    },
+    "available": true
+  },
+  {
+    "id": 53,
+    "category": "A Slice of Craving",
+    "name": "OCA Special Pizza",
+    "notes": "",
+    "prices": {
+      "Regular": 190
+    },
+    "available": true
+  },
+  {
+    "id": 54,
+    "category": "The Broasted Affair",
+    "name": "Single Pcs",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 55,
+    "category": "The Broasted Affair",
+    "name": "Small Meals (2 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 149
+    },
+    "available": true
+  },
+  {
+    "id": 56,
+    "category": "The Broasted Affair",
+    "name": "Regular Meal (3 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 229
+    },
+    "available": true
+  },
+  {
+    "id": 57,
+    "category": "The Broasted Affair",
+    "name": "Large Serve (4 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 309
+    },
+    "available": true
+  },
+  {
+    "id": 58,
+    "category": "The Broasted Affair",
+    "name": "Family Pack (8 Pcs)",
+    "notes": "",
+    "prices": {
+      "Regular": 599
+    },
+    "available": true
+  },
+  {
+    "id": 59,
+    "category": "Craving Combos",
+    "name": "Momos (5 Nos) + Nuggets (4 Nos)",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 60,
+    "category": "Craving Combos",
+    "name": "Chicken Kievos + Kannur Cocktail",
+    "notes": "",
+    "prices": {
+      "Regular": 119
+    },
+    "available": true
+  },
+  {
+    "id": 61,
+    "category": "Craving Combos",
+    "name": "Masala Puri + Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 79
+    },
+    "available": true
+  },
+  {
+    "id": 62,
+    "category": "Craving Combos",
+    "name": "Chicken Sandwich + Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 63,
+    "category": "Craving Combos",
+    "name": "Tikka Momos + Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 110
+    },
+    "available": true
+  },
+  {
+    "id": 64,
+    "category": "Craving Combos",
+    "name": "Peri Peri Chicken Pizza + Mojito",
+    "notes": "",
+    "prices": {
+      "Regular": 179
+    },
+    "available": true
+  },
+  {
+    "id": 65,
+    "category": "Craving Combos",
+    "name": "Classic Chicken Burger + Classic Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 279
+    },
+    "available": true
+  },
+  {
+    "id": 66,
+    "category": "Craving Combos",
+    "name": "Chicken Pizza + Golden Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 329
+    },
+    "available": true
+  },
+  {
+    "id": 67,
+    "category": "Share the Craving",
+    "name": "Family Combo · Burgers & Pizza",
+    "notes": "2 chicken burgers, 2 chicken pizzas, 2 mojitos, 2 portions of momos (10 pcs), French fries and a Kannur cocktail",
+    "prices": {
+      "Regular": 699
+    },
+    "available": true
+  },
+  {
+    "id": 68,
+    "category": "Share the Craving",
+    "name": "Family Combo · Broasted Chicken",
+    "notes": "French fries, broasted chicken (4 pcs), chicken popcorn and 2 mojitos",
+    "prices": {
+      "Regular": 469
+    },
+    "available": true
+  },
+  {
+    "id": 69,
+    "category": "Share the Craving",
+    "name": "Family Combo · Strips & Nuggets",
+    "notes": "Chicken strips (2 portions, 8 pcs), chicken nuggets (2 portions, 8 pcs), Classic Gudbud, Vancho and a mango smoothie shake",
+    "prices": {
+      "Regular": 649
+    },
+    "available": true
+  },
+  {
+    "id": 70,
+    "category": "Sweet Craving Diaries",
+    "name": "Fruit Salad",
+    "notes": "",
+    "prices": {
+      "Regular": 109
+    },
+    "available": true
+  },
+  {
+    "id": 71,
+    "category": "Sweet Craving Diaries",
+    "name": "Vancho",
+    "notes": "",
+    "prices": {
+      "Regular": 159
+    },
+    "available": true
+  },
+  {
+    "id": 72,
+    "category": "Sweet Craving Diaries",
+    "name": "Classic Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 199
+    },
+    "available": true
+  },
+  {
+    "id": 73,
+    "category": "Sweet Craving Diaries",
+    "name": "Pista Paradise Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 199
+    },
+    "available": true
+  },
+  {
+    "id": 74,
+    "category": "Sweet Craving Diaries",
+    "name": "Black Currant Dream Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 199
+    },
+    "available": true
+  },
+  {
+    "id": 75,
+    "category": "Sweet Craving Diaries",
+    "name": "Kulfi Drip Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 249
+    },
+    "available": true
+  },
+  {
+    "id": 76,
+    "category": "Sweet Craving Diaries",
+    "name": "Arabian Delight Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 219
+    },
+    "available": true
+  },
+  {
+    "id": 77,
+    "category": "Sweet Craving Diaries",
+    "name": "Golden Gudbud",
+    "notes": "",
+    "prices": {
+      "Regular": 219
+    },
+    "available": true
+  },
+  {
+    "id": 78,
+    "category": "Sweet Craving Diaries",
+    "name": "Royal Falooda",
+    "notes": "",
+    "prices": {
+      "Regular": 209
+    },
+    "available": true
+  },
+  {
+    "id": 79,
+    "category": "Sweet Craving Diaries",
+    "name": "Belgian Choco",
+    "notes": "",
+    "prices": {
+      "Regular": 209
+    },
+    "available": true
+  },
+  {
+    "id": 80,
+    "category": "Sweet Craving Diaries",
+    "name": "Spanish Choco Nut",
+    "notes": "",
+    "prices": {
+      "Regular": 209
+    },
+    "available": true
+  },
+  {
+    "id": 81,
+    "category": "Sweet Craving Diaries",
+    "name": "Tender Coconut",
+    "notes": "",
+    "prices": {
+      "Regular": 219
+    },
+    "available": true
+  },
+  {
+    "id": 82,
+    "category": "Sweet Craving Diaries",
+    "name": "Dry Fruits",
+    "notes": "",
+    "prices": {
+      "Regular": 239
+    },
+    "available": true
+  },
+  {
+    "id": 83,
+    "category": "Sweet Craving Diaries",
+    "name": "Tiramisu",
+    "notes": "",
+    "prices": {
+      "Regular": 249
+    },
+    "available": true
+  },
+  {
+    "id": 84,
+    "category": "Sweet Craving Diaries",
+    "name": "Biscoff",
+    "notes": "",
+    "prices": {
+      "Regular": 229
+    },
+    "available": true
+  },
+  {
+    "id": 85,
+    "category": "Sweet Craving Diaries",
+    "name": "Triple Sundae",
+    "notes": "",
+    "prices": {
+      "Regular": 259
+    },
+    "available": true
+  },
+  {
+    "id": 86,
+    "category": "Sweet Craving Diaries",
+    "name": "Nutty Pista",
+    "notes": "",
+    "prices": {
+      "Regular": 299
+    },
+    "available": true
+  },
+  {
+    "id": 87,
+    "category": "Sweet Craving Diaries",
+    "name": "Dil Kush",
+    "notes": "",
+    "prices": {
+      "Regular": 209
+    },
+    "available": true
+  },
+  {
+    "id": 88,
+    "category": "One Scoop Away",
+    "name": "Vanilla",
+    "notes": "",
+    "prices": {
+      "Regular": 65
+    },
+    "available": true
+  },
+  {
+    "id": 89,
+    "category": "One Scoop Away",
+    "name": "Strawberry",
+    "notes": "",
+    "prices": {
+      "Regular": 65
+    },
+    "available": true
+  },
+  {
+    "id": 90,
+    "category": "One Scoop Away",
+    "name": "Pista",
+    "notes": "",
+    "prices": {
+      "Regular": 75
+    },
+    "available": true
+  },
+  {
+    "id": 91,
+    "category": "One Scoop Away",
+    "name": "Butterscotch",
+    "notes": "",
+    "prices": {
+      "Regular": 75
+    },
+    "available": true
+  },
+  {
+    "id": 92,
+    "category": "One Scoop Away",
+    "name": "Chikku",
+    "notes": "",
+    "prices": {
+      "Regular": 85
+    },
+    "available": true
+  },
+  {
+    "id": 93,
+    "category": "One Scoop Away",
+    "name": "Belgian Chocolate",
+    "notes": "",
+    "prices": {
+      "Regular": 85
+    },
+    "available": true
+  },
+  {
+    "id": 94,
+    "category": "One Scoop Away",
+    "name": "Black Currant",
+    "notes": "",
+    "prices": {
+      "Regular": 85
+    },
+    "available": true
+  },
+  {
+    "id": 95,
+    "category": "One Scoop Away",
+    "name": "Pineapple",
+    "notes": "",
+    "prices": {
+      "Regular": 85
+    },
+    "available": true
+  },
+  {
+    "id": 96,
+    "category": "One Scoop Away",
+    "name": "Spanish Delight",
+    "notes": "",
+    "prices": {
+      "Regular": 85
+    },
+    "available": true
+  },
+  {
+    "id": 97,
+    "category": "One Scoop Away",
+    "name": "Chocolate",
+    "notes": "",
+    "prices": {
+      "Regular": 85
+    },
+    "available": true
+  },
+  {
+    "id": 98,
+    "category": "One Scoop Away",
+    "name": "Passion Fruit",
+    "notes": "",
+    "prices": {
+      "Regular": 95
+    },
+    "available": true
+  },
+  {
+    "id": 99,
+    "category": "One Scoop Away",
+    "name": "Tender Coconut",
+    "notes": "",
+    "prices": {
+      "Regular": 105
+    },
+    "available": true
+  },
+  {
+    "id": 100,
+    "category": "One Scoop Away",
+    "name": "Tiramisu",
+    "notes": "",
+    "prices": {
+      "Regular": 110
+    },
+    "available": true
+  },
+  {
+    "id": 101,
+    "category": "One Scoop Away",
+    "name": "Blueberry",
+    "notes": "",
+    "prices": {
+      "Regular": 110
+    },
+    "available": true
+  },
+  {
+    "id": 102,
+    "category": "One Scoop Away",
+    "name": "Kulfi",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 103,
+    "category": "The Daily Brew",
+    "name": "Espresso",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 104,
+    "category": "The Daily Brew",
+    "name": "Americano",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 105,
+    "category": "The Daily Brew",
+    "name": "Affogato",
+    "notes": "",
+    "prices": {
+      "Regular": 89
+    },
+    "available": true
+  },
+  {
+    "id": 106,
+    "category": "The Daily Brew",
+    "name": "Latte",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 107,
+    "category": "The Daily Brew",
+    "name": "Iced Coffee",
+    "notes": "",
+    "prices": {
+      "Regular": 110
+    },
+    "available": true
+  },
+  {
+    "id": 108,
+    "category": "The Daily Brew",
+    "name": "Mocha",
+    "notes": "",
+    "prices": {
+      "Regular": 120
+    },
+    "available": true
+  },
+  {
+    "id": 109,
+    "category": "The Daily Brew",
+    "name": "Cappuccino",
+    "notes": "",
+    "prices": {
+      "Regular": 130
+    },
+    "available": true
+  },
+  {
+    "id": 110,
+    "category": "Sip the Bliss",
+    "name": "Chocolate",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 111,
+    "category": "Sip the Bliss",
+    "name": "Mango",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 112,
+    "category": "Sip the Bliss",
+    "name": "Chikku",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 113,
+    "category": "Sip the Bliss",
+    "name": "Pineapple",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 114,
+    "category": "Sip the Bliss",
+    "name": "Tender Coconut",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 115,
+    "category": "Sip the Bliss",
+    "name": "Shamam",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 116,
+    "category": "Sip the Bliss",
+    "name": "Jackfruit",
+    "notes": "",
+    "prices": {
+      "Regular": 80
+    },
+    "available": true
+  },
+  {
+    "id": 117,
+    "category": "Sip the Bliss",
+    "name": "Avocado",
+    "notes": "",
+    "prices": {
+      "Regular": 90
+    },
+    "available": true
+  },
+  {
+    "id": 118,
+    "category": "Sip the Bliss",
+    "name": "Dragon Fruit",
+    "notes": "",
+    "prices": {
+      "Regular": 90
+    },
+    "available": true
+  },
+  {
+    "id": 119,
+    "category": "Shake It Up",
+    "name": "Oreo",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 120,
+    "category": "Shake It Up",
+    "name": "Dark Fantasy",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 121,
+    "category": "Shake It Up",
+    "name": "Chikku",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 122,
+    "category": "Shake It Up",
+    "name": "Biscoff",
+    "notes": "",
+    "prices": {
+      "Regular": 119
+    },
+    "available": true
+  },
+  {
+    "id": 123,
+    "category": "Shake It Up",
+    "name": "Rich Almond",
+    "notes": "",
+    "prices": {
+      "Regular": 119
+    },
+    "available": true
+  },
+  {
+    "id": 124,
+    "category": "Shake It Up",
+    "name": "Dry Fruit",
+    "notes": "",
+    "prices": {
+      "Regular": 119
+    },
+    "available": true
+  },
+  {
+    "id": 125,
+    "category": "Shake It Up",
+    "name": "Arabian",
+    "notes": "",
+    "prices": {
+      "Regular": 119
+    },
+    "available": true
+  },
+  {
+    "id": 126,
+    "category": "The Cocktail Corner",
+    "name": "Kannur Cocktail",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 127,
+    "category": "The Cocktail Corner",
+    "name": "Kannur Cocktail With Ice Cream",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 128,
+    "category": "Kerala in a Glass",
+    "name": "Normal Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 129,
+    "category": "Kerala in a Glass",
+    "name": "Classic Kerala",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 130,
+    "category": "Kerala in a Glass",
+    "name": "Chocolate Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 129
+    },
+    "available": true
+  },
+  {
+    "id": 131,
+    "category": "Kerala in a Glass",
+    "name": "Oreo Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 129
+    },
+    "available": true
+  },
+  {
+    "id": 132,
+    "category": "Kerala in a Glass",
+    "name": "Honey Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 129
+    },
+    "available": true
+  },
+  {
+    "id": 133,
+    "category": "Kerala in a Glass",
+    "name": "Mango Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 139
+    },
+    "available": true
+  },
+  {
+    "id": 134,
+    "category": "Kerala in a Glass",
+    "name": "Tender Coconut",
+    "notes": "",
+    "prices": {
+      "Regular": 149
+    },
+    "available": true
+  },
+  {
+    "id": 135,
+    "category": "Kerala in a Glass",
+    "name": "Nutella Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 159
+    },
+    "available": true
+  },
+  {
+    "id": 136,
+    "category": "Kerala in a Glass",
+    "name": "Dry Fruit Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 159
+    },
+    "available": true
+  },
+  {
+    "id": 137,
+    "category": "Kerala in a Glass",
+    "name": "OCA Royal Avil Milk",
+    "notes": "",
+    "prices": {
+      "Regular": 179
+    },
+    "available": true
+  },
+  {
+    "id": 138,
+    "category": "Freshness Unleashed",
+    "name": "Fresh Lime",
+    "notes": "",
+    "prices": {
+      "Regular": 29
+    },
+    "available": true
+  },
+  {
+    "id": 139,
+    "category": "Freshness Unleashed",
+    "name": "Lime Soda",
+    "notes": "",
+    "prices": {
+      "Regular": 39
+    },
+    "available": true
+  },
+  {
+    "id": 140,
+    "category": "Freshness Unleashed",
+    "name": "Watermelon",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 141,
+    "category": "Freshness Unleashed",
+    "name": "Pineapple",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 142,
+    "category": "Freshness Unleashed",
+    "name": "Musambi",
+    "notes": "",
+    "prices": {
+      "Regular": 59
+    },
+    "available": true
+  },
+  {
+    "id": 143,
+    "category": "Freshness Unleashed",
+    "name": "Orange",
+    "notes": "",
+    "prices": {
+      "Regular": 69
+    },
+    "available": true
+  },
+  {
+    "id": 144,
+    "category": "Freshness Unleashed",
+    "name": "Apple",
+    "notes": "",
+    "prices": {
+      "Regular": 89
+    },
+    "available": true
+  },
+  {
+    "id": 145,
+    "category": "Freshness Unleashed",
+    "name": "Pomegranate",
+    "notes": "",
+    "prices": {
+      "Regular": 89
+    },
+    "available": true
+  },
+  {
+    "id": 146,
+    "category": "The OCA Signatures",
+    "name": "Avocado & Dates",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 147,
+    "category": "The OCA Signatures",
+    "name": "Mango & Strawberry",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 148,
+    "category": "The OCA Signatures",
+    "name": "Chikku & Banana",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  },
+  {
+    "id": 149,
+    "category": "The OCA Signatures",
+    "name": "Strawberry & Banana",
+    "notes": "",
+    "prices": {
+      "Regular": 99
+    },
+    "available": true
+  }
+]
