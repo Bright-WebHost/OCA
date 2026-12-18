@@ -1,10 +1,10 @@
 "use server";
 import { cookies } from "next/headers";
-import { client, cloud, accountOrders } from "../lib/store";
+import { client, cloud, accountOrders, publishableKey } from "../lib/store";
 const sessionKey = "tt_guest_access",
   refreshKey = "tt_guest_refresh";
 function auth() {
-  return client(process.env.SUPABASE_PUBLISHABLE_KEY);
+  return client(publishableKey);
 }
 export async function customerSession() {
   if (!cloud) return null;

@@ -16,10 +16,19 @@ try {
   // Ignore on runtimes that disallow changing DNS order.
 }
 
+// Some deployment imports keep dotenv references as literal strings.
+export const publishableKey = [
+  process.env.SUPABASE_PUBLISHABLE_KEY,
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+].map(value => value?.trim()).find(value =>
+  value?.startsWith("sb_publishable_") || value?.startsWith("eyJ")
+) ?? "";
+
 export const cloud = Boolean(
   process.env.SUPABASE_URL &&
   process.env.SUPABASE_SERVICE_ROLE_KEY &&
-  process.env.SUPABASE_PUBLISHABLE_KEY,
+  publishableKey,
 );
 export function client(key = process.env.SUPABASE_SERVICE_ROLE_KEY) {
   if (!process.env.SUPABASE_URL || !key)

@@ -69,7 +69,13 @@ export default async function Login({
               color: "#991b1b",
             }}
           >
-            Sign-in failed. Check your staff credentials.
+            {error === "auth"
+              ? "Staff sign-in is unavailable. Check the server?s Supabase configuration."
+              : error === "limit"
+                ? "Too many sign-in attempts. Please wait a few minutes."
+                : error === "staff"
+                  ? "This account does not have active staff access."
+                  : "Check your email and password and try again."}
           </p>
         )}
         <div style={{ display: "grid", gap: 10 }}>

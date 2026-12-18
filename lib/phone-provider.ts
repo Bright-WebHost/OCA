@@ -1,5 +1,5 @@
 import "server-only";
-import { cloud } from "./store";
+import { cloud, publishableKey } from "./store";
 
 export async function phoneEnabled() {
   if (!cloud) return false;
@@ -7,7 +7,7 @@ export async function phoneEnabled() {
     const response = await fetch(
       process.env.SUPABASE_URL + "/auth/v1/settings",
       {
-        headers: { apikey: process.env.SUPABASE_PUBLISHABLE_KEY! },
+        headers: { apikey: publishableKey },
         next: { revalidate: 300 },
       },
     );

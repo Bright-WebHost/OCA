@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { client, cloud } from "./store";
+import { client, cloud, publishableKey } from "./store";
 import type { StaffRole } from "./dashboard/access";
 
 export const cookieName = "oca_staff";
@@ -62,29 +62,33 @@ function verifySessionToken(
 
 export async function signIn(email: string, password: string) {
   if (cloud) {
-    const { data, error } = await client(
-      process.env.SUPABASE_PUBLISHABLE_KEY!,
-    ).auth.signInWithPassword({ email, password });
-    if (error || !data.user || !(await isStaff(data.user.id))) return null;
+    const { data, error } = await client(publishableKey).auth.signInWithPassword({
+      email, password,
+    });
+    if (error) {
+      if (error.code === "invalid_credentials") return null;
+      if (error.status === 429) return { error: "limit" } as const;
+      return { error: "auth" } as const;
+    }
+    if (!data.user) return null;
+    const { data: staff, error: staffError } = await client()
+      .from("staff")
+      .select("is_active")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (staffError) return { error: "auth" } as const;
+    if (!staff?.is_active) return { error: "staff" } as const;
     return {
       token: signSessionToken(data.user.id, data.user.email ?? email),
       age: SESSION_AGE_SEC,
     };
   }
+  if (process.env.VERCEL || !process.env.LOCAL_STAFF_PASSWORD) return { error: "auth" } as const;
   const secret = process.env.LOCAL_STAFF_PASSWORD;
   if (!secret || !equal(digest(password, secret), digest(secret, secret)))
     return null;
   const exp = String(Date.now() + SESSION_AGE_SEC * 1000);
   return { token: exp + "." + digest(exp, secret), age: SESSION_AGE_SEC };
-}
-
-async function isStaff(id: string) {
-  const { data, error } = await client()
-    .from("staff")
-    .select("id")
-    .eq("id", id)
-    .maybeSingle();
-  return !error && Boolean(data);
 }
 
 const staffCache = new Map<string, { at: number; staff: StaffContext }>();
@@ -131,6 +135,7 @@ export async function getStaffContext(): Promise<StaffContext | null> {
     return staff;
   }
 
+  if (process.env.VERCEL) return null;
   const [exp, signature] = token.split(".");
   const secret = process.env.LOCAL_STAFF_PASSWORD || "";
   const valid =

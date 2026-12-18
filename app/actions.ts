@@ -26,6 +26,7 @@ async function staff() {
 export async function login(f: FormData) {
   const s = await signIn(val(f, "email"), String(f.get("password") ?? ""));
   if (!s) redirect("/dashboard/login?error=1");
+  if (s.error) redirect("/dashboard/login?error=" + s.error);
   (await cookies()).set(cookieName, s.token, {
     httpOnly: true,
     secure:
