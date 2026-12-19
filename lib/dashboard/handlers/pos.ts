@@ -3,7 +3,7 @@ import { activeProgram } from "./loyalty";
 import { categoryArt } from "@/lib/catalog";
 import { randomUUID } from "node:crypto";
 import { menu, submit, tables as loadTables } from "@/lib/store";
-import { dietOf } from "@/lib/ordering";
+import { dietForDish } from "@/lib/ordering";
 import { emitOrderEvent, getSettings, HttpError, str, type Ctx } from "@/lib/dashboard/server";
 import type { DCategory, DMenuItem } from "@/lib/dashboard/types";
 import type { Handler } from "./index";
@@ -68,7 +68,7 @@ export const posHandler: Handler = {
         description: d.notes || null,
         price_paise: Math.round(minPrice * 100),
         image_url: d.image_url || categoryArt(d.category),
-        is_veg: d.is_veg ?? (dietOf(d.category, d.name) === "Veg"),
+        is_veg: dietForDish(d.category, d.name, d.is_veg) === "Veg",
         is_active: d.available && (!d.track_stock || Number(d.stock_qty)>0),
         sort_order: i,
         featured: !!d.featured,

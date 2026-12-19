@@ -1,7 +1,7 @@
 import { categoryArt } from "@/lib/catalog";
 import { revalidatePath } from "next/cache";
 import { menu, editDish, client, cloud, addLocalDish, removeLocalDish } from "@/lib/store";
-import { dietOf } from "@/lib/ordering";
+import { dietForDish } from "@/lib/ordering";
 import { HttpError, needRole, str } from "@/lib/dashboard/server";
 import type { DCategory, DMenuItem } from "@/lib/dashboard/types";
 import type { Handler } from "./index";
@@ -57,9 +57,11 @@ export const menuHandler: Handler = {
           (typeof raw.image_url === "string" && raw.image_url) ||
           categoryArt(d.category),
         is_veg:
-          typeof raw.is_veg === "boolean"
-            ? raw.is_veg
-            : dietOf(d.category, d.name) === "Veg",
+          dietForDish(
+            d.category,
+            d.name,
+            typeof raw.is_veg === "boolean" ? raw.is_veg : null,
+          ) === "Veg",
         is_active: d.available,
         sort_order: Number(raw.sort_order ?? i),
         featured: Boolean(raw.featured),

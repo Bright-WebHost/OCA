@@ -24,7 +24,7 @@ import {
 import { placeOrder, receiptStatuses, getTableBill } from "./actions";
 import {
   deliveryCharge,
-  dietOf,
+  dietForDish,
   hasDeliveryArea,
   isPincodeDeliverable,
   type DeliveryRules,
@@ -166,7 +166,7 @@ function Sheet({
 }
 
 function dishDiet(d: Dish) {
-  return typeof d.is_veg === "boolean" ? (d.is_veg ? "Veg" : "Non-veg") : dietOf(d.category, d.name);
+  return dietForDish(d.category, d.name, d.is_veg);
 }
 
 import { categoryArt, menuGroups } from "@/lib/catalog";

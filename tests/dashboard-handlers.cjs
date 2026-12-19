@@ -34,6 +34,14 @@ function load(name) {
   });
   return result;
 }
+function loadStandalone(path) {
+  const result = {};
+  const src = fs.readFileSync(path,"utf8");
+  const js = ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  new Function("exports","require",js)(result, key=>{throw Error("Unexpected import "+key)});
+  return result;
+}
+const {dietOf,dietForDish}=loadStandalone("lib/ordering.ts");
 for (const key of ["access","settings","server"]) mocks["@/lib/dashboard/"+key]=load(key);
 mocks["@/lib/dashboard/server"].getSettings=async()=>mocks["@/lib/dashboard/settings"].SETTING_DEFAULTS;
 mocks["./server"]=mocks["@/lib/dashboard/server"];
@@ -46,6 +54,11 @@ async function act(domain,name,body) {
   return handler.actions[name](ctx,body);
 }
 (async()=>{
+  assert.equal(dietOf("Freshness Unleashed","Orange"),"Veg");
+  assert.equal(dietOf("One Scoop Away","Vanilla"),"Veg");
+  assert.equal(dietForDish("Freshness Unleashed","Orange",false),"Veg");
+  assert.equal(dietForDish("One Scoop Away","Vanilla",false),"Veg");
+  assert.equal(dietForDish("Burger Cravings","Chicken Burger",false),"Non-veg");
   await act("riders","handover",{id:"test",amount:"500"});
   assert.equal(writes[0].row.amount_paise,50000);
   assert.deepEqual(await act("riders","toggle",{id:"test",is_active:true}),{active:true});

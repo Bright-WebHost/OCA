@@ -26,6 +26,8 @@ export function deliveryCharge(subtotal: number, rules: DeliveryRules) {
 export function dietOf(category: string, name: string) {
   if (/chicken|mutton|egg\b|non.?veg|fish|prawn/i.test(category + " " + name))
     return "Non-veg";
+  if (/^(freshness unleashed|one scoop away)$/i.test(category.trim()))
+    return "Veg";
   if (
     /\bveg\b|paneer|green salad|masala papad|fried papad/i.test(
       category + " " + name,
@@ -33,4 +35,17 @@ export function dietOf(category: string, name: string) {
   )
     return "Veg";
   return "";
+}
+export function dietForDish(
+  category: string,
+  name: string,
+  isVeg?: boolean | null,
+) {
+  if (/^(freshness unleashed|one scoop away)$/i.test(category.trim()))
+    return "Veg";
+  return typeof isVeg === "boolean"
+    ? isVeg
+      ? "Veg"
+      : "Non-veg"
+    : dietOf(category, name);
 }
