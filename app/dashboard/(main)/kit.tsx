@@ -736,7 +736,7 @@ const esc = (s: unknown) =>
   );
 const RECEIPT_CSS = `@page{size:80mm auto;margin:0}
 body{font-family:Arial,sans-serif;padding:3mm 4mm;font-size:13px;width:72mm;max-width:72mm;margin:0 auto;color:#111}
-.bill,.kot{width:100%}.logo{display:block;width:34mm;height:auto;max-height:20mm;object-fit:contain;margin:0 auto 2mm}
+.bill,.kot{width:100%}.logo{display:block;width:34mm;height:auto;max-height:20mm;object-fit:contain;margin:0 auto 2mm}.logoDefault{width:24mm;height:24mm;max-height:none;object-fit:cover;clip-path:circle(44%)}
 .brand{text-align:center;font-size:16px;font-weight:700}.phone{text-align:center;font-size:13px;margin-top:2px}
 .line{border:0;border-top:1px solid #111;margin:7px 0}.dots{border:0;border-top:2px dotted #111;margin:8px 0}
 .r{display:flex;justify-content:space-between;gap:8px}.c{text-align:center}.b{font-weight:700}.t{font-weight:bold;font-size:15px}
@@ -829,8 +829,9 @@ function billMarkup(
     )
     .join("");
   const totalQty = o.items.reduce((sum, l) => sum + l.quantity, 0);
+  const logo = settings.logo_url || "/oca.jpeg";
   return `<section class="bill">
-    <img class="logo" src="/oca.jpeg" alt="One Craving Away">
+    <img class="logo${logo === "/oca.jpeg" ? " logoDefault" : ""}" src="${esc(logo)}" alt="One Craving Away">
     <div class="brand">${esc(branch.name || "One Craving Away")}</div><div class="phone">Mob no: ${esc(phone)}</div>
     <hr class="line"><div>Name: ${esc(customerName(o))}</div><hr class="line">
     <div class="meta"><div>Date: ${date.day}<br>${date.time}</div><div class="right b">${esc(printType(o.order_type))}<br>Bill No.: ${o.order_number}</div>
