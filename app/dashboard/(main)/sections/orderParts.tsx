@@ -201,7 +201,8 @@ function OrderDetails({ o, rounds, onClose }: { o: DOrder; rounds?: DOrder[]; on
       <div className="oitems" style={{ marginBottom: 10 }}><LineItems o={o} /></div>
       {o.special_instructions && <div className="ordnote">📝 ORDER NOTE: {o.special_instructions}</div>}
       <div className="li"><span>Subtotal</span><span>{rs(o.subtotal_paise)}</span></div>
-      <div className="li"><span>GST (5%)</span><span>{rs(o.gst_paise)}</span></div>
+      {o.gst_paise > 0 && <div className="li"><span>GST</span><span>{rs(o.gst_paise)}</span></div>}
+      {o.order_type === 'delivery' && <div className="li"><span>Delivery</span><span>{rs(o.total_paise - o.subtotal_paise + o.discount_paise + o.loyalty_discount_paise - o.gst_paise)}</span></div>}
       {o.discount_paise > 0 && <div className="li"><span>Discount{o.discount_reason ? ` (${o.discount_reason})` : ''}</span><span>−{rs(o.discount_paise)}</span></div>}
       {o.loyalty_discount_paise > 0 && <div className="li"><span>Points ({o.loyalty_points_redeemed})</span><span>−{rs(o.loyalty_discount_paise)}</span></div>}
       <div className="ctot" style={{ marginTop: 8 }}><span>{rounds && rounds.length > 1 ? 'This round' : 'Total'}</span><span>{rs(o.total_paise)}</span></div>
@@ -219,11 +220,11 @@ function OrderDetails({ o, rounds, onClose }: { o: DOrder; rounds?: DOrder[]; on
   )
 }
 
-type EditLine = { key: string; name: string; price: number; quantity: number }
+type EditLine = { index?: number; key: string; name: string; price: number; quantity: number }
 
 function EditOrder({ o, onClose, onSaved }: { o: DOrder; onClose: () => void; onSaved: (total: number) => void }) {
   const { api, toast } = useDash()
-  const [lines, setLines] = useState<EditLine[]>(() => o.items.map((l) => ({ key: l.menu_item_id ?? `name:${l.name_snapshot}`, name: l.name_snapshot, price: l.unit_price_paise, quantity: l.quantity })))
+  const [lines, setLines] = useState<EditLine[]>(() => o.items.map((l,index) => ({ index, key: l.menu_item_id ?? `name:${l.name_snapshot}`, name: l.name_snapshot, price: l.unit_price_paise, quantity: l.quantity })))
   const [q, setQ] = useState('')
   const [menu, setMenu] = useState<Array<{ id: string; name: string; price_paise: number; is_active: boolean }> | null>(null)
   const [saving, setSaving] = useState(false)
@@ -238,7 +239,7 @@ function EditOrder({ o, onClose, onSaved }: { o: DOrder; onClose: () => void; on
   const save = async () => {
     setSaving(true)
     try {
-      const r = await api.post('orders', 'edit', { orderId: o.id, lines: lines.map((l) => ({ key: l.key, quantity: l.quantity })) })
+      const r = await api.post('orders', 'edit', { orderId: o.id, revision:o.amendment_count, lines: lines.map((l) => ({ index:l.index, key: l.key, quantity: l.quantity })) })
       onSaved(r.totalPaise)
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save changes')

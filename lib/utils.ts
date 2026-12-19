@@ -28,7 +28,6 @@ export function calcTotals(
     (sum, l) => sum + l.pricePaise * l.quantity,
     0,
   );
-  const gstPaise = Math.round(subtotalPaise * 0.05);
-  const totalPaise = Math.round((subtotalPaise + gstPaise) / 100) * 100;
-  return { subtotalPaise, gstPaise, totalPaise };
+  // The menu price is the amount charged at checkout.
+  return { subtotalPaise, gstPaise: 0, totalPaise: subtotalPaise };
 }

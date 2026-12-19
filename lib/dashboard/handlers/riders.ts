@@ -5,14 +5,16 @@ export const ridersHandler: Handler = {
   sections: ["riders", "orders"],
   async get(ctx) {
     if (!ctx.admin) return { riders: [], payments: [] };
-    try {
-      const [r, p] = await Promise.all([
-        ctx.admin.from("riders").select("*").order("name"),
-        ctx.admin.from("rider_payments").select("*").order("created_at", { ascending: false }).limit(200),
-      ]);
-      return { riders: r.data ?? [], payments: p.data ?? [] };
-    } catch {
-      return { riders: [], payments: [] };
+    const {data:riders,error} = await ctx.admin.from("riders").select("*").order("name");
+    if (error) throw error;
+    if (ctx.staff.role==="staff") return {riders,payments:[]};
+    const payments = [];
+    for (;;) {
+      const {data,error} = await ctx.admin.from("rider_payments").select("*")
+        .order("created_at",{ascending:false}).order("id").range(payments.length,payments.length+499);
+      if (error) throw error;
+      payments.push(...data);
+      if (data.length<500) return {riders,payments};
     }
   },
   actions: {
@@ -39,41 +41,43 @@ export const ridersHandler: Handler = {
     async remove(ctx, body) {
       needRole(ctx, "owner", "manager");
       if (!ctx.admin) throw new HttpError(400, "Supabase required");
-      await ctx.admin.from("riders").delete().eq("id", str(body.id, 64));
+      await ctx.admin.from("riders").delete().eq("id", str(body.id, 64)).throwOnError();
       return { ok: true };
     },
     async handover(ctx, body) {
       needRole(ctx, "owner", "manager");
       if (!ctx.admin) throw new HttpError(400, "Supabase required");
       const riderId = str(body.id ?? body.riderId, 64);
-      const amountPaise = int(body.amount ?? body.amountPaise, 0);
-      if (!riderId || amountPaise <= 0) throw new HttpError(400, "Enter a valid amount");
+      const amountPaise = body.amount != null ? Math.round(Number(body.amount) * 100) : int(body.amountPaise, 0);
+      if (!riderId || !Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new HttpError(400, "Enter a valid amount");
       await ctx.admin.from("rider_payments").insert({
         rider_id: riderId,
         amount_paise: amountPaise,
         note: optStr(body.note, 200),
         received_by: ctx.staff.name,
-      });
+      }).throwOnError();
       return { ok: true };
     },
     async toggle(ctx, body) {
       needRole(ctx, "owner", "manager");
       if (!ctx.admin) throw new HttpError(400, "Supabase required");
-      await ctx.admin.from("riders").update({ is_active: Boolean(body.is_active) }).eq("id", str(body.id, 64));
-      return { ok: true };
+      if (typeof body.is_active !== "boolean") throw new HttpError(400, "Choose rider status");
+      const { data } = await ctx.admin.from("riders").update({ is_active: body.is_active })
+        .eq("id", str(body.id, 64)).select("is_active").single().throwOnError();
+      return { active: data!.is_active };
     },
     async record_payment(ctx, body) {
       needRole(ctx, "owner", "manager");
       if (!ctx.admin) throw new HttpError(400, "Supabase required");
       const riderId = str(body.riderId, 64);
       const amountPaise = int(body.amountPaise, 0);
-      if (!riderId || amountPaise <= 0) throw new HttpError(400, "Enter a valid amount");
+      if (!riderId || !Number.isSafeInteger(amountPaise) || amountPaise <= 0) throw new HttpError(400, "Enter a valid amount");
       await ctx.admin.from("rider_payments").insert({
         rider_id: riderId,
         amount_paise: amountPaise,
         note: optStr(body.note, 200),
         received_by: ctx.staff.name,
-      });
+      }).throwOnError();
       return { ok: true };
     },
   },

@@ -1,6 +1,7 @@
 'use client'
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { deliveryCharge, type DeliveryRules } from '@/lib/ordering'
 import { calcTotals } from '@/lib/utils'
 import { isBoss } from '@/lib/dashboard/access'
 import type { DCategory, DCustomer, DMenuItem, DOrder, DProgram, DSession, DTable } from '@/lib/dashboard/types'
@@ -11,7 +12,12 @@ interface AggSale { id: string; platform: string; amount_paise: number; sale_dat
 
 const PER_CAT = 8
 type OType = 'pickup' | 'delivery' | 'dine-in'
-interface PosData { items: DMenuItem[]; categories: DCategory[]; program: DProgram | null; popularIds: string[] }
+interface CustomerLookup {
+  hits: (DCustomer & {expired?:boolean})[]
+  program?: DProgram | null
+  dailyRemaining?: number | null
+}
+interface PosData { rules: DeliveryRules; items: DMenuItem[]; categories: DCategory[]; program: DProgram | null; popularIds: string[] }
 
 export default function POS() {
   const { api, toast, handoff, staff, settings, branch, go, slug } = useDash()
@@ -63,33 +69,47 @@ export default function POS() {
 
   const digits = phone.replace(/\D/g, '')
   // Saved contacts are looked up on the server as the number is typed (3+ digits), so this stays fast with any number of contacts.
-  const [found, setFound] = useState<DCustomer[]>([])
-  const lookupFor = digits.length >= 3 ? digits.slice(-10) : ''
+  const [lookup, setLookup] = useState<(CustomerLookup & {number:string; failed?:boolean}) | null>(null)
+  const [retry, setRetry] = useState(0)
+  const validPhone = /^(91)?\d{10}$/.test(digits)
+  const lookupFor = digits.length >= 3 && (digits.length < 10 || validPhone) ? digits.slice(-10) : ''
   useEffect(() => {
-    if (!lookupFor) { setFound([]); return }
+    setLookup(null)
+    if (!lookupFor) return
     let live = true
     const t = setTimeout(() => {
-      api.get<{ hits: DCustomer[] }>('pos', { lookup: lookupFor })
-        .then((r) => { if (live) setFound(r.hits ?? []) })
-        .catch(() => { /* keep the last results; the next keystroke tries again */ })
+      api.get<CustomerLookup>('pos', { lookup: lookupFor })
+        .then(r => { if (live) setLookup({...r,number:lookupFor}) })
+        .catch(() => { if (live) setLookup({hits:[],number:lookupFor,failed:true}) })
     }, 200)
     return () => { live = false; clearTimeout(t) }
-  }, [api, lookupFor])
-  // While the next answer is on its way, narrow the last one so the list does not flicker.
-  const current = lookupFor ? found.filter((c) => c.phone.includes(lookupFor)) : []
-  const ten = digits.slice(-10)
-  const match = ten.length === 10 ? current.find((c) => c.phone.endsWith(ten)) ?? null : null
-  const hits = typeahead ? current.slice(0, 6) : []
-
-  const program = data?.program
+  }, [api, lookupFor, retry])
+  const result = lookup?.number === lookupFor ? lookup : null
+  const match = validPhone ? result?.hits[0] : undefined
+  const hits = typeahead ? result?.hits.slice(0, 6) ?? [] : []
+  const program = result?.program === undefined ? data?.program : result.program
+  const balance = match?.points_balance ?? 0
   const discountPct = discOn && isBoss(staff.role) ? Math.min(100, Math.max(0, Number(disc) || 0)) : 0
   const discountPaise = Math.round(totals.totalPaise * discountPct / 100)
-  const maxPts = program && match && match.points_balance > 0
-    ? Math.max(0, Math.min(match.points_balance, Math.floor(((totals.totalPaise - discountPaise) * program.max_redeem_pct_per_order / 100) / program.redemption_paise_per_point)))
-    : 0
+  const orderCap = program ? Math.floor((totals.totalPaise - discountPaise) * program.max_redeem_pct_per_order / 100) : 0
+  const allowedPaise = Math.min(orderCap, result?.dailyRemaining ?? orderCap)
+  const maxPts = program && program.redemption_paise_per_point > 0
+    ? Math.max(0, Math.min(balance, Math.floor(allowedPaise / program.redemption_paise_per_point))) : 0
   const pts = redeemOn ? Math.min(redeemPts, maxPts) : 0
   const loyaltyPaise = program ? pts * program.redemption_paise_per_point : 0
-  const finalTotal = Math.max(0, Math.round((totals.totalPaise - discountPaise - loyaltyPaise) / 100) * 100)
+  const fee = type === 'delivery' && data && lines.length ? deliveryCharge(totals.totalPaise / 100, data.rules) * 100 : 0
+  const finalTotal = totals.totalPaise - discountPaise - loyaltyPaise + fee
+
+  // Match oca_rewards, including its floor to whole points on the final paid amount.
+  const earned = program && count && finalTotal >= program.min_spend_to_earn_paise
+    ? program.type === 'visit' ? program.earn_rate_per_visit
+      : Math.floor(finalTotal * Math.round(program.earn_rate_per_rupee * 100) / 10000)
+    : 0
+  const changePhone = (value:string) => {
+    setPhone(value)
+    setRedeemOn(false)
+    setRedeemPts(0)
+  }
 
   if (!data) return <Loading error={error} onRetry={reload} />
 
@@ -112,7 +132,7 @@ export default function POS() {
   const submit = async () => {
     if (submitting.current || !lines.length) return
     setBad('')
-    if (digits && digits.length < 10) { setBad('phone'); toast('Enter a full 10-digit number, or leave it empty'); return }
+    if (phone.trim() && !validPhone) { setBad('phone'); toast('Enter a full 10-digit number, or leave it empty'); return }
     if (type !== 'dine-in' && !pay) { setBad('pay'); toast('Choose Cash or UPI first: payment is taken before the order is placed'); return }
     if (type === 'delivery' && !address.trim()) { setBad('address'); toast('Delivery needs an address'); return }
     if (type === 'dine-in') {
@@ -123,9 +143,9 @@ export default function POS() {
     setSending(true)
     const printWindow = settings.auto_print === 'true' ? openPrintWindow() : null
     const payload = {
-      phone: digits, name, orderType: type, paymentMethod: pay || undefined, address, pincode, tableNumber: type === 'dine-in' ? Number(table) : null,
+      phone: digits.slice(-10), name, orderType: type, paymentMethod: pay || undefined, address, pincode, tableNumber: type === 'dine-in' ? Number(table) : null,
       lines: lines.map((l) => ({ itemId: l.item.id, quantity: l.qty })),
-      redeemPoints: pts, discountPct: discountPct || undefined, discountPasscode: discountPct ? discountPasscode : undefined,
+      expectedTotalPaise: finalTotal, redeemPoints: pts, discountPct: discountPct || undefined, discountPasscode: discountPct ? discountPasscode : undefined,
     }
     const key = crypto.randomUUID()
     const resetForm = () => {
@@ -274,18 +294,14 @@ export default function POS() {
         <div className="cfoot">
           <div className="pphwrap">
             <input className={`f2 ${bad === 'phone' ? 'ferr' : ''}`} placeholder="WhatsApp number (optional)" inputMode="numeric" value={phone} autoComplete="off"
-              onChange={(e) => { setPhone(e.target.value); setTypeahead(true); setRedeemOn(false) }} onBlur={() => setTimeout(() => setTypeahead(false), 150)} />
+              onChange={(e) => { changePhone(e.target.value); setTypeahead(true) }} onBlur={() => setTimeout(() => setTypeahead(false), 150)} />
             {hits.length > 0 && <div className="postype">{hits.map((c) => (
-              <button key={c.id} onMouseDown={(e) => e.preventDefault()} onClick={() => { setPhone(phoneShort(c.phone)); setName(c.name ?? ''); setTypeahead(false) }}>
+              <button key={c.id} onMouseDown={(e) => e.preventDefault()} onClick={() => { changePhone(c.phone.slice(-10)); setName(c.name ?? ''); setTypeahead(false) }}>
                 <span><b style={{ fontSize: 12.5 }}>{c.name || '—'}</b><br /><small style={{ color: 'var(--muted)' }}>{phoneShort(c.phone)}</small></span>
                 <small style={{ textAlign: 'right', color: 'var(--muted)' }}>{c.total_orders} orders{c.points_balance ? <><br /><b style={{ color: '#b8860b' }}>{c.points_balance} pts</b></> : null}</small>
               </button>
             ))}</div>}
           </div>
-          {match && <div className="custcard">
-            <div className="plh"><b>{match.name || 'Customer'}</b><span>{match.total_orders} orders</span></div>
-            {program && <div style={{ marginTop: 3, fontSize: 11.5, color: '#8a6300', fontWeight: 700 }}>{match.points_balance} pts (≈{rs(match.points_balance * program.redemption_paise_per_point)}){match.tier ? ` · ${match.tier}` : ''}</div>}
-          </div>}
           <input className="f2" placeholder="Customer name" value={name} onChange={(e) => setName(e.target.value)} />
           {type === 'delivery' && <>
             <input className={`f2 ${bad === 'address' ? 'ferr' : ''}`} placeholder="Delivery address *" value={address} onChange={(e) => setAddress(e.target.value)} />
@@ -313,11 +329,32 @@ export default function POS() {
               })}
             </select>
           )}
-          {maxPts > 0 && program && <div className="posloy">
-            <div className="plh"><label style={{ display: 'flex', gap: 7, alignItems: 'center', fontWeight: 700 }}><input type="checkbox" checked={redeemOn} onChange={(e) => { setRedeemOn(e.target.checked); if (e.target.checked && !redeemPts) setRedeemPts(maxPts) }} /> 🎁 Redeem points</label>
-              <span>{redeemOn ? `${pts} pts · − ${rs(loyaltyPaise)}` : 'off'}</span></div>
-            <input type="range" min={0} max={maxPts} value={Math.min(redeemPts, maxPts)} disabled={!redeemOn} onChange={(e) => setRedeemPts(Number(e.target.value))} />
-          </div>}
+          <section className="posloy" aria-label="Loyalty points">
+            <div className="plh">
+              <b>Loyalty points</b>
+              {program && validPhone && result && !result.failed &&
+                <strong>{balance} pts &middot; {rs(balance * program.redemption_paise_per_point)}</strong>}
+            </div>
+            <div className="rewardInfo" aria-live="polite">
+              {result?.failed ? <>Couldn&apos;t check points. <button type="button" onClick={() => setRetry(n=>n+1)}>Retry</button></>
+                : validPhone && !result ? 'Checking points...'
+                : !program ? <>Rewards are inactive. {isBoss(staff.role) && <button type="button" onClick={() => go('loyalty')}>Set up loyalty</button>}</>
+                : !validPhone ? 'Enter a 10-digit mobile number to earn or redeem points.'
+                : <>
+                    {match ? <div>{match.name || 'Customer'} &middot; {match.total_orders} orders{match.tier && ' / '+match.tier}{match.expired && ' / Points expired'}</div> : <div>New customer</div>}
+                    {count === 0 ? 'Add items to see rewards.' : finalTotal < program.min_spend_to_earn_paise
+                      ? <>Add {rs(program.min_spend_to_earn_paise-finalTotal)} to earn points.</>
+                      : <>Earn <b>{earned} pts</b> on completion.</>}
+                    {balance > 0 && count > 0 && !maxPts && <div>{result?.dailyRemaining != null && result.dailyRemaining < program.redemption_paise_per_point ? 'Daily redemption limit reached.' : 'This bill is too small to redeem points.'}</div>}
+                  </>}
+            </div>
+            {program && <div className="plh rewardToggle">
+              <label><input type="checkbox" disabled={!maxPts} checked={redeemOn && maxPts>0}
+                onChange={e => { setRedeemOn(e.target.checked); setRedeemPts(e.target.checked ? maxPts : 0) }} /> Redeem points</label>
+              <span>{pts ? <>{pts} pts &middot; &minus;{rs(loyaltyPaise)}</> : maxPts ? 'Up to '+maxPts+' pts' : '0 available'}</span>
+            </div>}
+            {redeemOn && maxPts > 0 && <input type="range" aria-label="Points to redeem" min={1} max={maxPts} value={pts} onChange={e=>setRedeemPts(Number(e.target.value))}/>}
+          </section>
           {isBoss(staff.role) && <div className="posdisc">
             <div className="plh" style={{ cursor: 'pointer' }} onClick={() => { setDiscOn((d) => !d); setDiscountPasscode(''); setBad('') }}><b>💸 Staff discount</b><span>{discOn ? 'remove' : 'add'}</span></div>
             {discOn && <div style={{ marginTop: 8 }}>
@@ -336,7 +373,10 @@ export default function POS() {
               <button type="button" aria-pressed={pay === 'upi'} onClick={() => { setPay(type === 'dine-in' && pay === 'upi' ? '' : 'upi'); if (bad === 'pay') setBad('') }}>📱 UPI</button>
             </div>
           </div>
-          <div className="li" style={{ marginBottom: 2 }}><span>Total (incl. 5% GST)</span><span>{rs(totals.totalPaise)}</span></div>
+          <div className="li" style={{ marginBottom: 2 }}><span>Items</span><span>{rs(totals.totalPaise)}</span></div>
+          {fee > 0 && <div className="li"><span>Delivery</span><span>{rs(fee)}</span></div>}
+          {discountPaise > 0 && <div className="li"><span>Staff discount</span><span>-{rs(discountPaise)}</span></div>}
+          {loyaltyPaise > 0 && <div className="li"><span>Points redeemed</span><span>-{rs(loyaltyPaise)}</span></div>}
           <div className="ctot"><span>Total</span><span>{rs(finalTotal)}</span></div>
           <button className="cta" disabled={!lines.length || sending} onClick={() => void submit()}>{sending ? 'Sending…' : type === 'dine-in' ? 'Send to kitchen 🚀' : 'Place order 🚀'}</button>
         </div>

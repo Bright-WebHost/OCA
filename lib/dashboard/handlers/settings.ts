@@ -1,3 +1,4 @@
+import { categoryImages, ownerDb, saveSetting, upload } from "../media";
 import { getRules, setRules } from "@/lib/delivery-settings";
 import { menu } from "@/lib/store";
 import { clearBranchCache, getSettings, HttpError, needRole, str } from "@/lib/dashboard/server";
@@ -12,8 +13,9 @@ export const settingsHandler: Handler = {
       getRules(),
       menu(),
     ]);
+    const images = await categoryImages(ctx);
     const categories = [...new Set(dishes.map((d) => d.category))].map(
-      (name) => ({ id: name, name, image_url: null }),
+      (name) => ({ id: name, name, image_url: images[name] || null }),
     );
     const pincodes = rules.pincodes.map((pincode) => ({
       pincode,
@@ -54,9 +56,34 @@ export const settingsHandler: Handler = {
     };
   },
   actions: {
+    async logo(ctx,b) {
+      return saveSetting(ctx,"logo_url",await upload(ctx,b.image));
+    },
+    async categoryImage(ctx,b) {
+      const category = str(b.categoryId,80);
+      if (!category) throw new HttpError(400,"Select a category");
+      return saveSetting(ctx,"category:"+category,await upload(ctx,b.image));
+    },
+    async banner(ctx,b) {
+      const title = str(b.title,120);
+      if (!title || (b.startsAt && b.endsAt && b.startsAt>b.endsAt)) throw new HttpError(400,"Check title and dates");
+      const payload = {title,description:str(b.description,500),starts_at:b.startsAt||null,ends_at:b.endsAt||null,
+        is_active:String(b.isActive)==="true",...(b.image?{image_url:await upload(ctx,b.image)}:{})};
+      const db = ownerDb(ctx).from("promotions");
+      await (b.id ? db.update(payload).eq("id",b.id) : db.insert(payload)).select("id").single().throwOnError();
+      return {ok:true};
+    },
+    async deleteBanner(ctx,b) {
+      await ownerDb(ctx).from("promotions").delete().eq("id",b.id).select("id").single().throwOnError();
+      return {ok:true};
+    },
     async save(ctx, body) {
       needRole(ctx, "owner");
-      const updates = (body.settings ?? {}) as Record<string, string>;
+      const updates = {...body.settings} as Record<string,string>;
+      for (const [form,key] of Object.entries({name:"restaurant_name",address:"restaurant_address",phone:"restaurant_phone",opensAt:"opens_at",closesAt:"closes_at"})) {
+        if (body[form] != null) updates[key] = str(body[form],300);
+      }
+      if (!ctx.admin) throw new HttpError(400,"Connect Supabase to save restaurant settings");
       if (updates.day_close_time !== undefined) {
         const v = String(updates.day_close_time).trim();
         if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v) || v > "12:00") {
@@ -65,7 +92,9 @@ export const settingsHandler: Handler = {
         updates.day_close_time = v;
       }
 
-      const pincodesRaw = updates.pincodes ?? (await getSettings(ctx)).pincodes;
+      if ([updates.delivery_fee,updates.min_order,updates.free_delivery_above].some(v=>v!=null && (!Number.isFinite(Number(v)) || Number(v)<0)))
+        throw new HttpError(400,"Enter valid delivery thresholds");
+      const pincodesRaw = (await getRules()).pincodes.join(",");
       const pincodes = Array.from(
         new Set(
           String(pincodesRaw)
@@ -85,6 +114,7 @@ export const settingsHandler: Handler = {
         ? Math.max(0, Math.round(Number(updates.free_delivery_above ?? 499)))
         : null;
       await setRules({ pincodes, allPincodes, fee, minimum, freeAt });
+      updates.pincodes = pincodes.join(", ");
       clearBranchCache();
 
       if (ctx.admin) {
@@ -103,7 +133,7 @@ export const settingsHandler: Handler = {
             if (error) throw new HttpError(500, error.message);
           }
         } catch (err) {
-          if (err instanceof HttpError) throw err;
+          throw err;
         }
       }
       return { ok: true };
@@ -115,6 +145,7 @@ export const settingsHandler: Handler = {
       const rules = await getRules();
       const pincodes = Array.from(new Set([...rules.pincodes, pin]));
       await setRules({ ...rules, pincodes });
+      clearBranchCache();
       return { ok: true };
     },
     async removePincode(ctx, body) {
@@ -122,10 +153,22 @@ export const settingsHandler: Handler = {
       const pin = str(body.pincode, 10);
       const rules = await getRules();
       await setRules({ ...rules, pincodes: rules.pincodes.filter((p) => p !== pin) });
+      clearBranchCache();
       return { ok: true };
     },
-    async shiftReportNow() {
-      return { ok: true };
+    async shiftReportNow(ctx) {
+      const db = ownerDb(ctx);
+      const settings = await getSettings(ctx);
+      const phones = [...new Set(settings.shift_report_numbers.split(/[,\s]+/).filter(p=>/^(91)?\d{10}$/.test(p)).map(p=>"91"+p.slice(-10)))];
+      if (!phones.length) throw new HttpError(400,"Save at least one valid shift report number first");
+      const {orders} = await import("@/lib/store");
+      const {dayShiftMs} = await import("../settings");
+      const offset = 19800000-dayShiftMs(settings.day_close_time);
+      const since = new Date(Math.floor((Date.now()+offset)/86400000)*86400000-offset).toISOString();
+      const sales = (await orders({since,limit:Infinity})).filter(o=>o.status.toLowerCase()!=="cancelled");
+      const body = ctx.branch.name+" | "+sales.length+" orders | INR "+sales.reduce((a,o)=>a+o.total,0).toFixed(2);
+      await db.from("outbound_messages").insert(phones.map(phone=>({phone,body,status:"pending",payload:{kind:"shift_report",since}}))).throwOnError();
+      return {queued:phones.length};
     },
     async addStaff(ctx, body) {
       needRole(ctx, "owner");
@@ -217,17 +260,20 @@ export const settingsHandler: Handler = {
     },
     async staffRole(ctx, body) {
       needRole(ctx, "owner");
-      if (ctx.admin) await ctx.admin.from("staff").update({ role: str(body.role, 20) }).eq("id", str(body.userId, 64));
+      if (body.userId===ctx.staff.userId) throw new HttpError(400,"Cannot modify your own access");
+      await ownerDb(ctx).from("staff").update({ role: str(body.role, 20) }).eq("id", str(body.userId, 64)).select("id").single().throwOnError();
       return { ok: true };
     },
     async staffActive(ctx, body) {
       needRole(ctx, "owner");
-      if (ctx.admin) await ctx.admin.from("staff").update({ is_active: Boolean(body.active) }).eq("id", str(body.userId, 64));
+      if (body.userId===ctx.staff.userId) throw new HttpError(400,"Cannot modify your own access");
+      await ownerDb(ctx).from("staff").update({ is_active: Boolean(body.active) }).eq("id", str(body.userId, 64)).select("id").single().throwOnError();
       return { ok: true };
     },
     async removeStaff(ctx, body) {
       needRole(ctx, "owner");
-      if (ctx.admin) await ctx.admin.from("staff").delete().eq("id", str(body.userId, 64));
+      if (body.userId===ctx.staff.userId) throw new HttpError(400,"Cannot modify your own access");
+      await ownerDb(ctx).from("staff").delete().eq("id", str(body.userId, 64)).select("id").single().throwOnError();
       return { ok: true };
     },
   },

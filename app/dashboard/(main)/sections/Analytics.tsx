@@ -13,19 +13,19 @@ function inDayRange(day: string, b: { start: number; end: number }) {
 }
 
 export default function Analytics() {
-  const { api, riders } = useDash()
+  const { api, riders, staff } = useDash()
   const [range, setRange] = useState<Range>('week')
   const [custom, setCustom] = useState({ from: '', to: '' })
   const [modal, setModal] = useState<React.ReactNode>(null)
   const mobile = useIsMobile()
   const { data, error, reload } = useLoad(async () => {
     const [o, c, ag] = await Promise.all([
-      api.get<{ orders: DOrder[] }>('orders', { limit: 2000 }),
-      api.get<{ customers: DCustomer[] }>('contacts', { view: 'ordered' }),
-      api.get<{ sales: AggSale[] }>('aggregators').catch(() => ({ sales: [] as AggSale[] })),
+      api.get<{ orders: DOrder[] }>('orders'),
+      staff.role === 'owner' ? api.get<{ customers: DCustomer[] }>('contacts', { view: 'ordered' }) : { customers: [] as DCustomer[] },
+      api.get<{ sales: AggSale[] }>('aggregators'),
     ])
     return { orders: o.orders, customers: c.customers, agg: ag.sales ?? [] }
-  }, [api])
+  }, [api, staff.role])
   if (!data) return <Loading error={error} onRetry={reload} />
 
   const b = rangeBounds(range, custom.from, custom.to)
@@ -65,17 +65,22 @@ export default function Analytics() {
   const maxHeat = Math.max(1, ...heat.flat())
 
   // Customers: new vs returning (a customer with more than one order overall is "repeat")
-  const custByPhone = new Map(data.customers.map((c) => [c.phone, c]))
-  const isRepeat = (o: DOrder) => (custByPhone.get(o.customer?.phone ?? '')?.total_orders ?? 0) > 1
-  const phones = new Set(live.map((o) => o.customer?.phone).filter(Boolean))
-  const repeatCust = [...phones].filter((p) => (custByPhone.get(p!)?.total_orders ?? 0) > 1).length
+  const custByPhone = new Map(data.customers.map((c) => [c.phone.slice(-10), c]))
+  const frequencies = new Map<string, number>()
+  for (const o of data.orders) {
+    const phone = o.customer?.phone?.slice(-10)
+    if (phone && o.status !== 'cancelled') frequencies.set(phone, (frequencies.get(phone) ?? 0) + 1)
+  }
+  const isRepeat = (o: DOrder) => (frequencies.get(o.customer?.phone?.slice(-10) ?? '') ?? 0) > 1
+  const phones = new Set(live.map((o) => o.customer?.phone?.slice(-10)).filter(Boolean))
+  const repeatCust = [...phones].filter((p) => (frequencies.get(p!) ?? 0) > 1).length
   const ordNew = live.filter((o) => !isRepeat(o)), ordRet = live.filter(isRepeat)
   const aov = (a: DOrder[]) => (a.length ? Math.round(a.reduce((s, o) => s + o.total_paise, 0) / a.length) : 0)
 
   // Loyalty (all time)
   const allLive = data.orders.filter((o) => o.status !== 'cancelled' && o.customer?.phone)
   const byPhone = new Map<string, DOrder[]>()
-  for (const o of allLive) byPhone.set(o.customer!.phone, [...(byPhone.get(o.customer!.phone) ?? []), o])
+  for (const o of allLive) { const key = o.customer!.phone.slice(-10); byPhone.set(key, [...(byPhone.get(key) ?? []), o]) }
   const gaps: number[] = []
   for (const list of byPhone.values()) { const t = list.map((o) => new Date(o.created_at).getTime()).sort((a, x) => a - x); for (let i = 1; i < t.length; i++) gaps.push((t[i] - t[i - 1]) / 86400000) }
   const avgGap = gaps.length ? Math.round((gaps.reduce((s, g) => s + g, 0) / gaps.length) * 10) / 10 : null

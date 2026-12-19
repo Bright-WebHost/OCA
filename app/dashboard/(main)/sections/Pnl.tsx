@@ -24,10 +24,10 @@ export default function Pnl() {
   const { data, error, reload } = useLoad(async () => {
     const since = range === 'all' ? null : new Date((pb ?? b).start).toISOString()
     const [o, m, e, ag] = await Promise.all([
-      api.get<{ orders: DOrder[] }>('orders', { since, limit: 2000 }),
+      api.get<{ orders: DOrder[] }>('orders', { since }),
       api.get<MenuData>('menu'),
       api.get<{ expenses: DExpense[] }>('expenses'),
-      api.get<{ sales: AggSale[] }>('aggregators').catch(() => ({ sales: [] as AggSale[] })),
+      api.get<{ sales: AggSale[] }>('aggregators'),
     ])
     return { orders: o.orders, menu: m, expenses: e.expenses, agg: ag.sales ?? [] }
   }, [api, range, custom.from, custom.to])

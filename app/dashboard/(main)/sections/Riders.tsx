@@ -12,7 +12,7 @@ export default function Riders() {
   const [modal, setModal] = useState<React.ReactNode>(null)
   const mobile = useIsMobile()
   const { data, error, reload } = useLoad(async () => {
-    const [r, o] = await Promise.all([api.get<{ riders: DRider[]; payments: DRiderPayment[] }>('riders'), api.get<{ orders: DOrder[] }>('orders', { limit: 2000 })])
+    const [r, o] = await Promise.all([api.get<{ riders: DRider[]; payments: DRiderPayment[] }>('riders'), api.get<{ orders: DOrder[] }>('orders')])
     return { ...r, orders: o.orders.filter((x) => x.rider_id) }
   }, [api])
   if (!data) return <Loading error={error} onRetry={reload} />
@@ -24,7 +24,7 @@ export default function Riders() {
     const rows = data.orders.filter((o) => o.rider_id === r.id && inBounds(o.created_at, b))
     // Cash in hand is a running balance: not limited by the date filter.
     const held = data.orders.filter((o) => o.rider_id === r.id)
-    const cash = held.filter((o) => o.cash_collected).reduce((s, o) => s + (o.cash_amount_paise ?? o.total_paise), 0)
+    const cash = held.filter((o) => o.cash_collected && o.status !== "cancelled" && o.payment_method === "cash" && (!o.rider_assigned_at || !o.cash_collected_at || o.cash_collected_at >= o.rider_assigned_at)).reduce((s, o) => s + (o.cash_amount_paise ?? o.total_paise), 0)
     const due = held.filter((o) => !o.cash_collected && o.status !== 'cancelled').reduce((s, o) => s + o.total_paise, 0)
     const given = data.payments.filter((p) => p.rider_id === r.id).reduce((s, p) => s + p.amount_paise, 0)
     return { done: rows.filter((o) => o.status === 'delivered').length, lost: rows.filter((o) => o.status === 'cancelled').length, cash, due, given, owes: Math.max(0, cash - given), over: given > cash }
@@ -36,7 +36,7 @@ export default function Riders() {
     try { await api.post('riders', 'add', { name, phone }); toast(`${name} added`); setName(''); setPhone(''); refresh() } catch (e) { toast(e instanceof Error ? e.message : 'Could not add') }
   }
   const toggle = async (r: DRider) => {
-    try { const x = await api.post<{ active: boolean }>('riders', 'toggle', { id: r.id }); toast(`${r.name}${x.active ? ' is back on' : ' is off duty'}`); refresh() } catch (e) { toast(e instanceof Error ? e.message : 'Could not update') }
+    try { const x = await api.post<{ active: boolean }>('riders', 'toggle', { id: r.id, is_active: !r.is_active }); toast(`${r.name}${x.active ? ' is back on' : ' is off duty'}`); refresh() } catch (e) { toast(e instanceof Error ? e.message : 'Could not update') }
   }
   const remove = (r: DRider) => {
     const s = stat(r)

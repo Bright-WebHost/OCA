@@ -129,10 +129,10 @@ export default function Settings() {
         </div>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
           {data.shiftReport?.lastStatus ? `Last report: ${data.shiftReport.lastStatus}` : 'No report sent yet.'}
-          {data.shiftReport?.queued ? ' · A report is queued and will be sent within a minute.' : ''}
+          {data.shiftReport?.queued ? ' · A report is queued.' : ''}
         </div>
         <button className="btn sm ghost" disabled={dirty || saving} title={dirty ? 'Save your changes first' : ''} onClick={async () => {
-          try { await api.post('settings', 'shiftReportNow'); toast('Report queued - it arrives on WhatsApp within a minute'); void reload() } catch (e) { fail(e) }
+          try { await api.post('settings', 'shiftReportNow'); toast('Report queued. Delivery requires a connected WhatsApp workflow.'); void reload() } catch (e) { fail(e) }
         }}>Send a report now</button>
         <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 8 }}>Outside WhatsApp&apos;s 24-hour window the report goes as the approved template, so a number that has not messaged us recently still receives it.</div>
       </div>
@@ -189,7 +189,7 @@ export default function Settings() {
           {data.staff.map((m) => <tr key={m.user_id}><td><b>{m.name || '—'}</b>{m.user_id === data.me ? ' (you)' : ''}</td><td>{m.email || '—'}</td>
             <td>{m.user_id === data.me ? ROLE_LABEL[m.role] : <select className="f2" style={{ margin: 0, padding: '6px 8px' }} value={m.role} onChange={async (e) => { try { await api.post('settings', 'staffRole', { userId: m.user_id, role: e.target.value }); toast('Role updated'); void reload() } catch (x) { fail(x) } }}>
               <option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Owner</option></select>}</td>
-            <td><Switch on={m.is_active} label="On duty" onClick={async () => { try { await api.post('settings', 'staffActive', { userId: m.user_id, active: !m.is_active }); void reload() } catch (x) { fail(x) } }} /></td>
+            <td>{m.user_id === data.me ? "Signed in" : <Switch on={m.is_active} label="On duty" onClick={async () => { try { await api.post('settings', 'staffActive', { userId: m.user_id, active: !m.is_active }); void reload() } catch (x) { fail(x) } }} />}</td>
             <td>{m.user_id !== data.me && <button className="btn sm ghost danger" onClick={() => setModal(<Modal onClose={close}><h3>Remove {m.name || m.email}?</h3><p>They lose access to the dashboard straight away.</p><div className="mrow"><button onClick={close}>Cancel</button><button className="x" onClick={async () => { close(); try { await api.post('settings', 'removeStaff', { userId: m.user_id }); toast('Staff member removed'); void reload() } catch (x) { fail(x) } }}>Remove</button></div></Modal>)}>Remove</button>}</td>
           </tr>)}
         </tbody></table></div>

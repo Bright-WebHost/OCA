@@ -21,9 +21,10 @@ export function maxMakeable(menuItemId: string, recipes: DRecipeLine[], ingredie
   for (const l of lines) {
     const ing = ingredients.find((i) => i.id === l.stock_item_id)
     if (!ing) return 0
+    if (!ing.track_stock) continue
     max = Math.min(max, Math.floor(Number(ing.quantity) / Number(l.qty_per_item)))
   }
-  return max === Infinity ? 0 : Math.max(0, max)
+  return max === Infinity ? null : Math.max(0, max)
 }
 
 export function useStockActions(reload: () => unknown, suppliers: string[] = [], ingredientsForHistory?: { recipes: DRecipeLine[]; items: DMenuItem[] }) {

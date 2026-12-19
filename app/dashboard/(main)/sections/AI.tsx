@@ -14,7 +14,7 @@ const QUICK = [
   { ic: '🛵', q: 'How much cash do riders still owe us?' },
   { ic: '👥', q: 'Who are my top customers?' },
   { ic: '➕', q: 'Add [quantity] [ingredient] to stock' },
-  { ic: '🧾', q: 'Create a takeaway order for [customer], phone [number]: [items and quantities]' },
+  { ic: '🧾', q: 'Mark [dish] sold out' },
   { ic: '✅', q: 'Check today’s sales, low stock, open tables, and pending orders' },
 ]
 
@@ -76,7 +76,7 @@ export default function AI() {
     <div className="aipanel">
       <div className="aihead">
         <div className="aihead-ic">🤖</div>
-        <div style={{ flex: 1 }}><h2>AI Assistant</h2><p>Ask about sales, stock, tables and riders, or tell it what to do (add stock, sold out, accept an order, free delivery…). It always asks you to confirm before changing anything.</p></div>
+        <div style={{ flex: 1 }}><h2>AI Assistant</h2><p>Ask about sales, stock, tables and pending orders. Review and confirm changes to stock, dish availability or order acceptance.</p></div>
         {msgs.length > 0 && <button className="btn sm ghost" onClick={() => setMsgs([])}>Clear</button>}
       </div>
       <div className="aimsgs" ref={box}>

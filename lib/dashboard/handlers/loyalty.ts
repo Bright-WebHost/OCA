@@ -1,4 +1,4 @@
-import { HttpError, int, needRole, str } from "@/lib/dashboard/server";
+import { type Ctx, HttpError, int, needRole, str } from "@/lib/dashboard/server";
 import type { DProgram } from "@/lib/dashboard/types";
 import type { Handler } from "./index";
 
@@ -45,11 +45,18 @@ function toDProgram(row: Record<string, unknown> | null): DProgram {
   };
 }
 
+export async function activeProgram(ctx: Ctx) {
+  if (!ctx.admin) return null;
+  const {data,error} = await ctx.admin.from("loyalty_programs").select("*").eq("is_active",true).limit(1).maybeSingle();
+  if (error) throw error;
+  return data ? toDProgram(data) : null;
+}
+
 export const loyaltyHandler: Handler = {
   sections: ["loyalty"],
   async get(ctx) {
     if (!ctx.admin) return { program: DEFAULT_PROGRAM, accounts: [], transactions: [] };
-    try {
+    {
       const [p, a, l] = await Promise.all([
         ctx.admin.from("loyalty_programs").select("*").limit(1).maybeSingle(),
         ctx.admin
@@ -63,50 +70,62 @@ export const loyaltyHandler: Handler = {
           .order("created_at", { ascending: false })
           .limit(100),
       ]);
+      if (p.error || a.error || l.error) throw p.error || a.error || l.error;
       return {
         program: toDProgram(p.data as Record<string, unknown> | null),
-        accounts: a.data ?? [],
-        transactions: l.data ?? [],
+        accounts: (a.data ?? []).map(row=>({...row,id:row.customer_id})),
+        transactions: (l.data ?? []).map(row=>({...row,account_id:row.customer_id,points:row.delta,type:row.reason})),
       };
-    } catch {
-      return { program: DEFAULT_PROGRAM, accounts: [], transactions: [] };
     }
   },
   actions: {
     async saveProgram(ctx, body) {
       return loyaltyHandler.actions!.save_program(ctx, body);
     },
-    async saveTiers() {
-      return { ok: true };
+    async redeem(ctx,body) {
+      needRole(ctx,"manager","owner");
+      if (!ctx.admin) throw new HttpError(400,"Connect Supabase to redeem points");
+      const points = Number(body.points);
+      if (!Number.isSafeInteger(points) || points <= 0) throw new HttpError(400,"Enter positive whole points");
+      const {data,error} = await ctx.admin.rpc("oca_redeem",{customer:body.customerId,points,operator_name:ctx.staff.name,memo:str(body.note,200)});
+      if (error) throw new HttpError(400,error.message);
+      return {redeemed:points,value_paise:data};
+    },
+    async saveTiers(ctx,body) {
+      needRole(ctx,"manager","owner");
+      if (!ctx.admin) throw new HttpError(400,"Connect Supabase to save tiers");
+      if (!Array.isArray(body.tiers)) throw new HttpError(400,"Invalid tiers");
+      const tiers = body.tiers.map(t=>({name:str(t.name,60),perk:str(t.perk,200),min_lifetime_points:Number(t.min_lifetime_points)}));
+      if (tiers.some(t=>!t.name || !Number.isSafeInteger(t.min_lifetime_points) || t.min_lifetime_points<0)) throw new HttpError(400,"Check tier thresholds");
+      const program = await activeProgram(ctx);
+      const db = ctx.admin.from("loyalty_programs");
+      await (program ? db.update({tiers}).eq("id",program.id) : db.insert({tiers})).throwOnError();
+      return {ok:true};
     },
     async save_program(ctx, body) {
-      needRole(ctx, "owner", "manager");
-      if (!ctx.admin)
-        throw new HttpError(400, "Connect Supabase to configure loyalty.");
-      const payload = {
-        name: str(body.name, 80) || "One Craving Away Rewards",
-        currency_name: str(body.currency_name, 30) || "points",
-        is_active: body.is_active !== undefined ? Boolean(body.is_active) : true,
-        points_per_100_rupees: Math.round(Number(body.earn_rate_per_rupee ?? 0.05) * 100) || int(body.points_per_100_rupees, 5),
-        paise_per_point: int(body.redemption_paise_per_point ?? body.paise_per_point, 100),
-        max_redeem_pct_per_order: int(body.max_redeem_pct_per_order, 25),
-        min_order_paise: int(body.min_spend_to_earn_paise ?? body.min_order_paise, 10000),
-        updated_at: new Date().toISOString(),
+      needRole(ctx,"manager","owner");
+      if (!ctx.admin) throw new HttpError(400,"Connect Supabase to save rewards");
+      const value = (v:unknown, scale=1,min=0,max=2147483647)=>{
+        const n = Math.round(Number(v)*scale);
+        if (!Number.isSafeInteger(n) || n<min || n>max) throw new HttpError(400,"Check rewards values");
+        return n;
       };
-      const { data: existing } = await ctx.admin
-        .from("loyalty_programs")
-        .select("id")
-        .limit(1)
-        .maybeSingle();
-      if (existing?.id) {
-        await ctx.admin
-          .from("loyalty_programs")
-          .update(payload)
-          .eq("id", existing.id);
-      } else {
-        await ctx.admin.from("loyalty_programs").insert(payload);
-      }
-      return { ok: true };
+      const payload = {
+        name:str(body.name,80) || DEFAULT_PROGRAM.name,currency_name:str(body.currencyName,30)||"points",
+        type:["visit","points","cashback"].includes(body.type)?body.type:"points",
+        earn_rate_per_visit:value(body.earnRatePerVisit ?? 10),
+        points_per_100_rupees:value(body.earnRatePerRupee ?? .05,100),
+        paise_per_point:value(body.redemptionValue ?? 1,100,1),
+        min_order_paise:value(body.minSpend ?? 100,100),
+        max_redeem_pct_per_order:value(body.maxRedeemPct ?? 25,1,0,100),
+        max_redeem_paise_per_day:body.maxRedeemPerDay ? value(body.maxRedeemPerDay,100):null,
+        points_expiry_days:body.expiryDays ? value(body.expiryDays,1,1):null,
+        updated_at:new Date().toISOString()
+      };
+      const program = await activeProgram(ctx);
+      const db = ctx.admin.from("loyalty_programs");
+      await (program ? db.update(payload).eq("id",program.id) : db.insert(payload)).throwOnError();
+      return {ok:true};
     },
   },
 };

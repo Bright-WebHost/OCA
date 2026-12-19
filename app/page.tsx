@@ -1,5 +1,10 @@
+import "@fontsource/kaushan-script/latin-400.css";
+import "@fontsource/barlow-condensed/latin-800.css";
+import "@fontsource-variable/inter/index.css";
 import "./guest.css";
-import { menu, tables } from "../lib/store";
+import "./storefront.css";
+import { categoryImages } from "../lib/dashboard/media";
+import { client, cloud, menu, tables } from "../lib/store";
 import { getRules } from "../lib/delivery-settings";
 import { phoneEnabled } from "../lib/phone-provider";
 import Guest from "./guest";
@@ -10,6 +15,15 @@ export default async function Page({
   searchParams: Promise<{ table?: string }>;
 }) {
   const { table } = await searchParams;
+  const db = cloud ? client() : null;
+  const [branding,promos,images] = await Promise.all([
+    db?.from("restaurant_settings").select("key,value").in("key",["restaurant_name","tagline","logo_url"]),
+    db?.from("promotions").select("*").eq("is_active",true).order("sort_order"),
+    categoryImages({admin:db})
+  ]);
+  const today = new Date(Date.now()+19800000).toISOString().slice(0,10);
+  const brand = Object.fromEntries((branding?.data ?? []).map(r=>[r.key,r.value]));
+  const banners = (promos?.data ?? []).filter(p=>(!p.starts_at || p.starts_at<=today) && (!p.ends_at || p.ends_at>=today));
   const current = table
     ? (await tables()).find((t) => {
         if (t.id === table) return true;
@@ -25,7 +39,7 @@ export default async function Page({
           This table link is unavailable. Ask staff for the table QR code.
         </p>
       )}
-      <Guest
+      <Guest brand={brand} banners={banners} images={images}
         phoneEnabled={await phoneEnabled()}
         rules={await getRules()}
         dishes={await menu()}

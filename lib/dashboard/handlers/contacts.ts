@@ -96,7 +96,7 @@ async function loadAllCustomers(ctx: Ctx): Promise<DCustomer[]> {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await ctx.admin
           .from("outbound_messages")
-          .select("phone, created_at")
+          .select("phone, created_at").not("template_name","is",null)
           .order("created_at", { ascending: false })
           .range(from, from + 999);
         if (error || !data?.length) break;
@@ -112,9 +112,10 @@ async function loadAllCustomers(ctx: Ctx): Promise<DCustomer[]> {
     }
   }
 
-  const raw = await loadRawOrders();
+  const raw = await loadRawOrders({limit:Infinity});
   for (const o of raw) {
-    const phone = o.checkout?.phone;
+    const rawPhone = o.checkout?.phone?.replace(/\D/g,"");
+    const phone = rawPhone?.length===10 ? "91"+rawPhone : rawPhone;
     if (!phone) continue;
     const existing = map.get(phone);
     if (!existing) {
@@ -159,6 +160,7 @@ type OutboundRow = {
   status: string;
   campaign_id: string | null;
   created_at: string;
+  payload?: {staff?:string;audience?:string};
   error_message?: string | null;
 };
 
@@ -181,7 +183,7 @@ async function loadOutbound(ctx: Ctx): Promise<OutboundRow[]> {
   for (let from = 0; from < 5000; from += 1000) {
     const { data, error } = await ctx.admin
       .from("outbound_messages")
-      .select("id, phone, template_name, status, campaign_id, created_at")
+      .select("id, phone, template_name, status, campaign_id, created_at, payload").not("template_name","is",null)
       .order("created_at", { ascending: false })
       .range(from, from + 999);
     if (error || !data?.length) break;
@@ -229,6 +231,7 @@ export const contactsHandler: Handler = {
         {
           id: string;
           title: string;
+          audience: string;
           template_name: string | null;
           recipient_count: number;
           created_by_name: string | null;
@@ -245,7 +248,8 @@ export const contactsHandler: Handler = {
             title: m.template_name || "Promotion",
             template_name: m.template_name,
             recipient_count: 0,
-            created_by_name: null,
+            created_by_name: m.payload?.staff ?? null,
+            audience: m.payload?.audience ?? "selected",
             created_at: m.created_at,
             stat: { total: 0, waiting: 0, sent: 0, delivered: 0, read: 0, failed: 0, top_error: null },
           };
@@ -352,7 +356,7 @@ export const contactsHandler: Handler = {
         }
       }
       if (toUpsert.length) {
-        await ctx.admin.from("customers").upsert(toUpsert, { onConflict: "phone" });
+        await ctx.admin.from("customers").upsert(toUpsert, { onConflict: "phone" }).throwOnError();
       }
       const withName = [...dedup.values()].filter(Boolean).length;
       return { phones, added, withName, named };
@@ -363,7 +367,7 @@ export const contactsHandler: Handler = {
       const phone = str(body.phone, 20);
       const name = optStr(body.name, 100);
       if (!phone) throw new HttpError(400, "Phone number required");
-      await ctx.admin.from("customers").upsert({ phone, name, source: "manual" }, { onConflict: "phone" });
+      await ctx.admin.from("customers").upsert({ phone, name, source: "manual" }, { onConflict: "phone" }).throwOnError();
       return { ok: true };
     },
     async toggle_opt_out(ctx, body) {
@@ -383,7 +387,7 @@ export const contactsHandler: Handler = {
       if (!phone) throw new HttpError(400, "Phone number required");
       await ctx.admin
         .from("customers")
-        .upsert({ phone, name, source: "manual" }, { onConflict: "phone" });
+        .upsert({ phone, name, source: "manual" }, { onConflict: "phone" }).throwOnError();
       return { ok: true };
     },
   },

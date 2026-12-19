@@ -19,14 +19,16 @@ export const aggregatorsHandler: Handler = {
       .from("aggregator_sales")
       .select("id, platform, amount_paise, sale_date, note, created_by_name, created_at")
       .order("created_at", { ascending: false })
-      .limit(2000);
+      .order("id");
     if (DAY.test(from)) q = q.gte("sale_date", from);
     if (DAY.test(to)) q = q.lte("sale_date", to);
-    const { data, error } = await q;
-    if (error) {
-      return { sales: [], missing: true };
+    const sales = [];
+    for (;;) {
+      const {data,error}=await q.range(sales.length,sales.length+499);
+      if (error) throw error;
+      sales.push(...data);
+      if (data.length < 500) return {sales};
     }
-    return { sales: data ?? [] };
   },
   actions: {
     async add(ctx: Ctx, b) {

@@ -10,11 +10,11 @@ export const chatHandler: Handler = {
       if (phone) {
         const { data } = await ctx.admin
           .from("chat_messages")
-          .select("*")
+          .select("*, content:body")
           .eq("phone", phone)
-          .order("created_at", { ascending: true })
+          .order("created_at", { ascending: false })
           .limit(200);
-        return { messages: data ?? [] };
+        return { messages: (data ?? []).reverse() };
       }
       const { data } = await ctx.admin
         .from("chat_sessions")
@@ -27,7 +27,9 @@ export const chatHandler: Handler = {
     }
   },
   actions: {
-    async read() {
+    async read(ctx,body) {
+      if (!ctx.admin) throw new HttpError(400,"Supabase required");
+      await ctx.admin.from("chat_sessions").update({unread_count:0}).eq("phone",str(body.phone,30)).select("phone").single().throwOnError();
       return { ok: true };
     },
     async reply(ctx, body) {
@@ -42,7 +44,7 @@ export const chatHandler: Handler = {
         body: text,
         sender: ctx.staff.name,
         delivery_status: "pending",
-      });
+      }).throwOnError();
       return { ok: true };
     },
     async ai(ctx, body) {
@@ -51,7 +53,7 @@ export const chatHandler: Handler = {
       await ctx.admin
         .from("chat_sessions")
         .update({ ai_enabled: Boolean(body.enabled) })
-        .eq("phone", str(body.phone, 30));
+        .eq("phone", str(body.phone, 30)).throwOnError();
       return { ok: true };
     },
     async toggle_ai(ctx, body) {
@@ -60,7 +62,7 @@ export const chatHandler: Handler = {
       await ctx.admin
         .from("chat_sessions")
         .update({ ai_enabled: Boolean(body.ai_enabled) })
-        .eq("phone", str(body.phone, 30));
+        .eq("phone", str(body.phone, 30)).throwOnError();
       return { ok: true };
     },
   },

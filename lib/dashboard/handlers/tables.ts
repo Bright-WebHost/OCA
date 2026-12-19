@@ -8,42 +8,18 @@ import type { Handler } from "./index";
 async function loadFloorState(ctx: Ctx) {
   const [tableRows, orderRows] = await Promise.all([
     loadTables(),
-    loadOrders(),
+    loadOrders({limit:Infinity}),
   ]);
 
-  let metaById = new Map<string, { table_number?: number | null; seats?: number | null; section?: string | null }>();
-  let openSessions: Array<{
-    id: string;
-    table_id: string | null;
-    table_number: number;
-    customer_name: string | null;
-    customer_phone: string | null;
-    opened_by: string | null;
-    opened_at: string;
-  }> = [];
-
-  if (ctx.admin) {
-    try {
-      const [dtRes, tsRes] = await Promise.all([
-        ctx.admin.from("dining_tables").select("id, table_number, seats, section"),
-        ctx.admin.from("table_sessions").select("*").eq("status", "open"),
-      ]);
-      for (const r of dtRes.data ?? []) {
-        metaById.set(r.id, r as { table_number?: number | null; seats?: number | null; section?: string | null });
-      }
-      openSessions = (tsRes.data ?? []) as typeof openSessions;
-    } catch {
-      /* optional columns/table */
-    }
-  }
-
+  const {data: openSessions} = ctx.admin
+    ? await ctx.admin.from("table_sessions").select("*").eq("status","open").throwOnError()
+    : {data: []};
   const tables: DTable[] = tableRows.map((t, idx) => {
-    const meta = metaById.get(t.id);
     return {
       id: t.id,
-      table_number: meta?.table_number ?? (Number(t.name.replace(/\D/g, "")) || idx + 1),
-      seats: meta?.seats ?? 4,
-      section: meta?.section ?? null,
+      table_number: t.table_number ?? (Number(t.name.replace(/\D/g, "")) || idx + 1),
+      seats: t.seats ?? 4,
+      section: t.section ?? null,
       sort_order: idx,
     };
   });
@@ -65,7 +41,7 @@ async function loadFloorState(ctx: Ctx) {
 
   const sessions: DSession[] = [];
   for (const tb of tables) {
-    const dbSess = openSessions.find(
+    const dbSess = openSessions?.find(
       (s) => s.table_id === tb.id || s.table_number === tb.table_number,
     );
     const active = dineIn.filter(
@@ -110,22 +86,8 @@ export const tablesHandler: Handler = {
       const name = str(body.name, 60) || (tableNum ? `Table ${tableNum}` : "");
       if (!name) throw new HttpError(400, "Enter a table number or name");
 
-      await addTable(name);
-      if (ctx.admin && (tableNum || seats !== 4 || section)) {
-        try {
-          await ctx.admin
-            .from("dining_tables")
-            .update({
-              ...(tableNum ? { table_number: tableNum } : {}),
-              seats,
-              ...(section ? { section } : {}),
-            })
-            .eq("name", name);
-        } catch {
-          /* seats/section columns optional */
-        }
-      }
-      return { ok: true };
+      await addTable(name,{table_number:tableNum || null,seats,section});
+      return {ok:true};
     },
     async create(ctx: Ctx, body) {
       return tablesHandler.actions!.add(ctx, body);
@@ -155,6 +117,8 @@ export const tablesHandler: Handler = {
       const now = new Date().toISOString();
       const totalRequested = Number(body.amountPaise) || 0;
       const unpaid = rounds.filter((o) => !o.cash_collected);
+      const due = unpaid.reduce((n,o)=>n+o.total_paise,0);
+      if (!rounds.length || totalRequested !== due) throw new HttpError(409,"Review outstanding balance before closing the table");
 
       for (let i = 0; i < rounds.length; i++) {
         const o = rounds[i];
@@ -165,9 +129,7 @@ export const tablesHandler: Handler = {
         };
         if (!o.cash_collected) {
           patch.cash_collected = true;
-          // Put any adjusted/rounded total on the last unpaid round if there's only 1, otherwise keep each round's total
-          patch.cash_amount_paise =
-            unpaid.length === 1 && totalRequested > 0 ? totalRequested : o.total_paise;
+          patch.cash_amount_paise = o.total_paise;
           patch.cash_collected_at = now;
           patch.payment_taken_by = ctx.staff.name;
         }

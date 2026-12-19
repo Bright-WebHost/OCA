@@ -46,6 +46,7 @@ function local() {
   const conn = new DatabaseSync(process.env.OCA_TEST_DB === "1" ? ".local/test-" + process.pid + ".db" : ".local/oca.db");
   conn.exec(`pragma journal_mode=WAL; pragma busy_timeout=5000;
     create table if not exists menu(id integer primary key, data text not null);
+    create table if not exists floor_meta(id text primary key,data text not null);
     create table if not exists dining_tables(id text primary key,name text unique not null);
     create table if not exists orders(id text primary key,data text not null);`);
   conn.exec("begin immediate");
@@ -127,17 +128,19 @@ export async function tables(): Promise<DiningTable[]> {
   }
   if (!process.env.LOCAL_STAFF_PASSWORD) return [];
   return local()
-    .prepare("select * from dining_tables order by name")
+    .prepare("select * from dining_tables left join floor_meta using(id) order by name")
     .all()
-    .map((row) => ({ id: String(row.id), name: String(row.name) }));
+    .map((row) => ({ id: String(row.id), name: String(row.name), ...JSON.parse(String(row.data ?? "{}")) }));
 }
-export async function addTable(name: string) {
-  const row = { id: randomUUID(), name };
+export async function addTable(name: string, meta: Partial<Pick<DiningTable,"table_number"|"section"|"seats">> = {}) {
+  const row = { id: randomUUID(), name, ...meta };
   if (cloud) {
     const { error } = await client().from("dining_tables").insert(row);
     if (error) throw error;
-  } else
+  } else {
     local().prepare("insert into dining_tables values(?,?)").run(row.id, name);
+    local().prepare("insert into floor_meta values(?,?)").run(row.id, JSON.stringify(meta));
+  }
 }
 type StoredTicket = Omit<Ticket, "lines"> & {
   lines:
@@ -170,22 +173,34 @@ export async function orderStatus(id: string) {
     .get(id);
   return row ? String(row.status) : null;
 }
-export async function orders(): Promise<Ticket[]> {
+export async function orders(filter: {since?: string|null; until?: string|null; id?: string|null; limit?: number} = {}): Promise<Ticket[]> {
+  const {since, until, id, limit = 200} = filter;
   if (cloud) {
-    const { data, error } = await client()
-      .from("orders")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (error) throw error;
-    return (data as StoredTicket[]).map(readTicket);
+    const rows: Ticket[] = [];
+    while (rows.length < limit) {
+      let q = client().from("orders").select("*").order("created_at", {ascending:false}).order("id");
+      if (since) q = q.gte("created_at", since);
+      if (until) q = q.lt("created_at", until);
+      if (id) q = q.eq("id", id);
+      const count = Math.min(500, limit - rows.length);
+      const {data, error} = await q.range(rows.length, rows.length + count - 1);
+      if (error) throw error;
+      rows.push(...(data as StoredTicket[]).map(readTicket));
+      if (data.length < count) break;
+    }
+    return rows;
   }
-  return unpack<Ticket>(
-    local()
-      .prepare("select data from orders order by rowid desc limit 200")
-      .all() as { data: string }[],
-  );
+  return unpack<Ticket>(local().prepare("select data from orders order by rowid desc").all() as {data:string}[])
+    .filter(t => (!id || t.id === id) && (!since || t.created_at >= since) && (!until || t.created_at < until)).slice(0,limit);
 }
+
+export function patchLocalOrder(id: string, patch: Record<string,unknown>) {
+  const row = local().prepare("select data from orders where id=?").get(id);
+  if (!row) throw Error("Order not found");
+  const data = {...JSON.parse(String(row.data)), ...patch};
+  local().prepare("update orders set data=? where id=?").run(JSON.stringify(data),id);
+}
+
 export async function submit(
   id: string,
   tableId: string,
@@ -193,7 +208,7 @@ export async function submit(
   checkout?: Checkout,
   customerId?: string,
   quotedTotal?: number,
-  extra?: { source: string; status: string },
+  extra?: { source: string; status: string; discountPct: number; points: number; pointValue: number; expected?: number; fields: Record<string,unknown> },
 ) {
   const mode = checkout?.mode ?? "table";
   const table =
@@ -202,6 +217,7 @@ export async function submit(
     throw Error("Scan a valid table QR to order.");
   const dishes = await menu();
   const lines = input.map((l) => {
+    if (!Number.isSafeInteger(l.qty) || l.qty <= 0) throw Error("Invalid quantity");
     const d = dishes.find((d) => d.id === l.dish);
     const price = d?.prices[l.portion];
     if (!d?.available || !Number.isSafeInteger(price) || !price)
@@ -233,14 +249,29 @@ export async function submit(
   const deliveryFee = mode === "delivery" ? deliveryCharge(subtotal, rules) : 0;
   if (quotedTotal !== undefined && quotedTotal !== subtotal + deliveryFee)
     throw Error("Order total changed");
+  const subtotalPaise = Math.round(subtotal * 100);
+  const discount = Math.round(subtotalPaise * (extra?.discountPct ?? 0) / 100);
+  const loyalty = extra ? extra.points * extra.pointValue : 0;
+  const totalPaise = subtotalPaise - discount - loyalty + Math.round(deliveryFee * 100);
+  if (!Number.isSafeInteger(totalPaise) || totalPaise < 0 || (extra?.expected != null && totalPaise !== extra.expected))
+    throw Error("Order total changed. Refresh and review payment.");
   const row: Ticket = {
+    ...extra?.fields,
+    ...{
+      order_type: mode === "table" || mode === "dinein" ? "dine-in" : mode,
+      source: extra?.source ?? "web", customer_name: checkout?.name || null, customer_phone: checkout?.phone || null,
+      subtotal_paise: subtotalPaise, total_paise: totalPaise,
+      discount_paise: discount, discount_reason: discount ? String(extra?.discountPct) + "%" : null,
+      loyalty_points_redeemed: extra?.points ?? 0, loyalty_discount_paise: loyalty,
+      ...(extra?.fields.cash_collected ? {cash_amount_paise:totalPaise} : {}),
+    },
     id,
     table_name: table?.name ??
     (mode === "pickup" ? "Takeaway" : mode === "dinein" ? "Dine-in" : "Delivery"),
     checkout,
     deliveryFee,
     lines,
-    total: subtotal + deliveryFee,
+    total: totalPaise / 100,
     status: extra?.status ?? "New",
     created_at: new Date().toISOString(),
   };
@@ -260,14 +291,17 @@ export async function submit(
           }
         : lines,
     };
-    const { error } = await client()
-      .from("orders")
-      .upsert(stored, { onConflict: "id", ignoreDuplicates: true });
-    if (error) throw error;
-  } else
-    local()
-      .prepare("insert or ignore into orders values(?,?)")
-      .run(id, JSON.stringify(row));
+    const { data, error } = await client().from("orders")
+      .insert(stored).select("order_number").single();
+    if (error?.code === "23505" && !extra) {
+      const existing = await orderStatus(id);
+      if (existing) return {totalPaise,orderNumber:null};
+    }
+    if (error) throw Error(error.message);
+    return {totalPaise, orderNumber:data?.order_number};
+  }
+  local().prepare("insert or ignore into orders values(?,?)").run(id, JSON.stringify(row));
+  return {totalPaise, orderNumber:null};
 }
 export async function advance(id: string, prev: string, next: string) {
   if (cloud) {

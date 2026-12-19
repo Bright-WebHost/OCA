@@ -1,3 +1,5 @@
+import { getRules } from "@/lib/delivery-settings";
+import { activeProgram } from "./loyalty";
 import { categoryArt } from "@/lib/catalog";
 import { randomUUID } from "node:crypto";
 import { menu, submit, tables as loadTables } from "@/lib/store";
@@ -11,17 +13,41 @@ export const posHandler: Handler = {
   async get(ctx, params) {
     const lookup = str(params.get("lookup"), 60);
     if (lookup) {
+      if (!/^\d{3,12}$/.test(lookup)) return {hits:[]};
       if (!ctx.admin) return { hits: [] };
-      try {
-        const { data } = await ctx.admin
-          .from("customers")
-          .select("*")
-          .or(`phone.ilike.%${lookup}%,name.ilike.%${lookup}%`)
-          .limit(10);
-        return { hits: data ?? [] };
-      } catch {
-        return { hits: [] };
+      const digits = lookup.slice(-10);
+      const exact = digits.length === 10;
+      const phones = ["91"+digits, digits, "+91"+digits];
+      const query = ctx.admin.from("customers")
+        .select("id,phone,name,total_orders,loyalty_accounts(points_balance,tier,updated_at)");
+      const {data,error} = await (exact ? query.in("phone",phones) : query.ilike("phone","%"+digits+"%")).limit(10);
+      if (error) throw new HttpError(503,"Customer lookup unavailable");
+      const program = exact ? await activeProgram(ctx) : null;
+      const hits = data.map(c => {
+        const account = Array.isArray(c.loyalty_accounts) ? c.loyalty_accounts[0] : c.loyalty_accounts;
+        const expired = !!(account && program?.points_expiry_days &&
+          Date.parse(account.updated_at) < Date.now() - program.points_expiry_days * 86400000);
+        return {
+          id:c.id, phone:c.phone, name:c.name, total_orders:c.total_orders ?? 0,
+          points_balance:expired ? 0 : account?.points_balance ?? 0,
+          tier:account?.tier ?? null, expired,
+        };
+      });
+      if (!exact) return {hits};
+      // Prefer the same canonical phone as the order rewards trigger.
+      hits.sort((a,b)=>phones.indexOf(a.phone)-phones.indexOf(b.phone));
+      const customer = hits[0];
+      let dailyRemaining = program?.max_redeem_paise_per_day ?? null;
+      if (customer && dailyRemaining !== null) {
+        const today = new Date(Date.now()+19800000).toISOString().slice(0,10);
+        const ledger = await ctx.admin.from("loyalty_ledger").select("delta")
+          .eq("customer_id",customer.id).in("reason",["redeem","refund"])
+          .gte("created_at",today+"T00:00:00+05:30");
+        if (ledger.error) throw new HttpError(503,"Daily rewards limit unavailable");
+        const used = Math.max(0,ledger.data.reduce((sum,row)=>sum-row.delta,0));
+        dailyRemaining = Math.max(0,dailyRemaining-used*program!.redemption_paise_per_point);
       }
+      return {hits:hits.slice(0,1),program,dailyRemaining};
     }
 
     const dishes = await menu();
@@ -43,11 +69,11 @@ export const posHandler: Handler = {
         price_paise: Math.round(minPrice * 100),
         image_url: d.image_url || categoryArt(d.category),
         is_veg: d.is_veg ?? (dietOf(d.category, d.name) === "Veg"),
-        is_active: d.available,
+        is_active: d.available && (!d.track_stock || Number(d.stock_qty)>0),
         sort_order: i,
         featured: !!d.featured,
-        track_stock: false,
-        stock_qty: 0,
+        track_stock: !!d.track_stock,
+        stock_qty: d.stock_qty ?? 0,
         low_stock_threshold: null,
         par_level: null,
         stock_updated_at: null,
@@ -56,7 +82,7 @@ export const posHandler: Handler = {
       };
     });
     const popularIds = items.slice(0, 8).map((i) => i.id);
-    return { categories, items, popularIds, program: null };
+    return { categories, items, popularIds, rules: await getRules(), program: await activeProgram(ctx) };
   },
   actions: {
     async create(ctx, body) {
@@ -68,10 +94,13 @@ export const posHandler: Handler = {
       if (!rawItems.length) throw new HttpError(400, "Add at least one item");
 
       const orderType = str(body.orderType, 20) || "pickup";
+      if (!["pickup","delivery","dine-in"].includes(orderType)) throw new HttpError(400,"Invalid order type");
       const rawPhone = str(body.phone ?? body.customerPhone, 20);
       const rawName = str(body.name ?? body.customerName, 100);
       const customerName = rawName || (rawPhone ? "Walk-in Guest" : "Guest");
-      const customerPhone = rawPhone;
+      const phoneDigits = rawPhone.replace(/\D/g,"");
+      if (rawPhone && !/^(91)?\d{10}$/.test(phoneDigits)) throw new HttpError(400,"Enter a 10-digit mobile number");
+      const customerPhone = phoneDigits.slice(-10);
       const address = str(body.address ?? body.deliveryAddress, 400);
       const pincode = str(body.pincode ?? body.deliveryPincode, 10);
       const notes = str(body.notes, 400);
@@ -101,7 +130,14 @@ export const posHandler: Handler = {
         }
       }
 
-      if (body.discountPct) {
+      const discountPct = Number(body.discountPct ?? 0);
+      const points = Number(body.redeemPoints ?? 0);
+      if (!Number.isFinite(discountPct) || discountPct < 0 || discountPct > 100 || !Number.isSafeInteger(points) || points < 0)
+        throw new HttpError(400, "Invalid discount or points");
+      const program = points ? await activeProgram(ctx) : null;
+      if (points && (!program || !customerPhone)) throw new HttpError(400, "Select a rewards customer");
+      if (discountPct) {
+        if (ctx.staff.role === "staff") throw new HttpError(403,"Manager required");
         const settings = await getSettings(ctx);
         if (str(body.discountPasscode, 20) !== settings.discount_passcode) {
           throw new HttpError(403, "Wrong discount passcode");
@@ -140,134 +176,29 @@ export const posHandler: Handler = {
           return {
             dish: d.id,
             portion,
-            qty: Math.max(1, Number(entry.quantity || 1)),
+            qty: Number(entry.quantity),
             quotedPrice: d.prices[portion],
             note: entry.note,
           };
         },
       );
 
-      const totalRupees = lines.reduce(
-        (sum: number, l: { qty: number; quotedPrice: number }) =>
-          sum + l.qty * l.quotedPrice,
-        0,
-      );
-
       const id = randomUUID();
-      const mode =
-        orderType === "dine-in"
-          ? "table"
-          : orderType === "delivery"
-            ? "delivery"
-            : "pickup";
-
-      try {
-        await submit(id, tableId, lines, {
-          mode,
-          name: customerName,
-          phone: customerPhone,
-          address,
-          pincode,
-          instructions: notes,
-        }, undefined, undefined, { source: "pos", status: "Preparing" });
-      } catch (err) {
-        throw new HttpError(
-          400,
-          err instanceof Error ? err.message : "Could not create order",
-        );
-      }
-
-      const totalPaise = Math.round(totalRupees * 100);
-      let orderNumber: string | number = id.slice(0, 6).toUpperCase();
-
-      if (ctx.admin) {
-        let sessionId: string | null = null;
-        if (orderType === "dine-in" && tableNum != null) {
-          try {
-            const { data: openSess } = await ctx.admin
-              .from("table_sessions")
-              .select("id")
-              .eq("status", "open")
-              .or(tableId ? `table_id.eq.${tableId},table_number.eq.${tableNum}` : `table_number.eq.${tableNum}`)
-              .limit(1)
-              .maybeSingle();
-            if (openSess?.id) {
-              sessionId = openSess.id;
-            } else {
-              const { data: newSess } = await ctx.admin
-                .from("table_sessions")
-                .insert({
-                  table_id: tableId || null,
-                  table_number: tableNum,
-                  status: "open",
-                  customer_name: customerName || null,
-                  customer_phone: customerPhone || null,
-                  opened_by: ctx.staff.name,
-                })
-                .select("id")
-                .single();
-              sessionId = newSess?.id ?? null;
-            }
-          } catch {
-            /* table_sessions optional */
-          }
-        }
-
-        try {
-          const nowIso = new Date().toISOString();
-          const patch: Record<string, unknown> = {
-            status: "Preparing",
-            accepted_at: nowIso,
-            accepted_by: ctx.staff.name,
-            source: "pos",
-            taken_by: ctx.staff.name,
-            total_paise: totalPaise,
-            subtotal_paise: totalPaise,
-            customer_name: customerName,
-            customer_phone: customerPhone || null,
-            ...(tableNum != null ? { table_number: tableNum } : {}),
-            ...(sessionId ? { table_session_id: sessionId } : {}),
-          };
-          if (paymentMethod) {
-            patch.payment_method = paymentMethod;
-            patch.cash_collected = true;
-            patch.cash_amount_paise = totalPaise;
-            patch.cash_collected_at = nowIso;
-            patch.payment_taken_by = ctx.staff.name;
-          }
-          if (idempotencyKey) patch.client_order_id = idempotencyKey;
-          const { data: upd } = await ctx.admin
-            .from("orders")
-            .update(patch)
-            .eq("id", id)
-            .select("order_number")
-            .maybeSingle();
-          if (upd?.order_number) orderNumber = upd.order_number;
-        } catch {
-          // retry without client_order_id if column hasn't been added yet
-          const nowIso = new Date().toISOString();
-          await ctx.admin
-            .from("orders")
-            .update({
-              status: "Preparing",
-              accepted_at: nowIso,
-              accepted_by: ctx.staff.name,
-              source: "pos",
-              taken_by: ctx.staff.name,
-              ...(paymentMethod
-                ? {
-                    payment_method: paymentMethod,
-                    cash_collected: true,
-                    cash_amount_paise: totalPaise,
-                    cash_collected_at: nowIso,
-                    payment_taken_by: ctx.staff.name,
-                  }
-                : {}),
-            })
-            .eq("id", id);
-        }
-      }
-
+      const mode = orderType === "dine-in" ? "table" : orderType === "delivery" ? "delivery" : "pickup";
+      const now = new Date().toISOString();
+      const fields = {
+        client_order_id: idempotencyKey || null, table_number: tableNum,
+        accepted_at: now, accepted_by: ctx.staff.name, taken_by: ctx.staff.name,
+        ...(paymentMethod ? { payment_method:paymentMethod, cash_collected:true,
+          cash_collected_at:now, payment_taken_by:ctx.staff.name } : {}),
+      };
+      const result = await submit(id, tableId, lines, {
+        mode, name:customerName, phone:customerPhone, address, pincode, instructions:notes
+      }, undefined, undefined, {source:"pos",status:"Preparing",discountPct,points,
+        pointValue:program?.redemption_paise_per_point ?? 0,expected:body.expectedTotalPaise,fields
+      }).catch(err => { throw new HttpError(400,err.message || "Could not create order"); });
+      const {totalPaise} = result;
+      const orderNumber = result.orderNumber ?? id.slice(0,6).toUpperCase();
       await emitOrderEvent(ctx, id, "order_created", { source: "pos", paymentMethod });
       return {
         ok: true,

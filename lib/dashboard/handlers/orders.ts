@@ -1,4 +1,4 @@
-import { orders as loadRawOrders, advance, client, cloud } from "@/lib/store";
+import { orders as loadRawOrders, patchLocalOrder, menu, client, cloud } from "@/lib/store";
 import {
   audit,
   emitOrderEvent,
@@ -62,7 +62,7 @@ export function ticketToDOrder(t: Ticket & Record<string, unknown>, idx: number)
   return {
     id: t.id,
     order_number: typeof raw.order_number === "number" ? raw.order_number : 1000 + idx,
-    token_number: null,
+    token_number: raw.token_number == null ? null : Number(raw.token_number),
     status: mapStatus(t.status),
     order_type: orderType,
     source: (raw.source as DOrder["source"]) ?? "web",
@@ -140,14 +140,8 @@ async function closeTableSessionIfEmpty(ctx: Ctx, orderId: string, now: string) 
 
 export async function updateOrderRow(id: string, patch: Record<string, unknown>, fallbackStatus?: string) {
   if (cloud) {
-    const { error } = await client().from("orders").update(patch).eq("id", id);
-    if (!error) return;
-  }
-  if (fallbackStatus && typeof patch.status === "string") {
-    const raw = await loadRawOrders();
-    const found = raw.find((o) => o.id === id);
-    if (found) await advance(id, found.status, fallbackStatus);
-  }
+    await client().from("orders").update(patch).eq("id", id).select("id").single().throwOnError();
+  } else patchLocalOrder(id,patch);
 }
 
 export const ordersHandler: Handler = {
@@ -165,7 +159,8 @@ export const ordersHandler: Handler = {
         })),
       };
     }
-    const raw = await loadRawOrders();
+    const raw = await loadRawOrders({since:params.get("since"),until:params.get("until"),
+      id:params.get("orderId"),limit:Number(params.get("limit")) || Infinity});
     const total = raw.length;
     let mapped = raw.map((t, i) =>
       ticketToDOrder(t as Ticket & Record<string, unknown>, total - i),
@@ -176,6 +171,50 @@ export const ordersHandler: Handler = {
     return { orders: mapped, serverTime: new Date().toISOString() };
   },
   actions: {
+    async edit(ctx, body) {
+      const id = str(body.orderId,64);
+      if (!id || !Array.isArray(body.lines) || !body.lines.length) throw new HttpError(400,"Order and items required");
+      const [ticket] = await loadRawOrders({id});
+      if (!ticket) throw new HttpError(404,"Order missing");
+      const before = ticketToDOrder(ticket as Ticket & Record<string,unknown>,0);
+      if (["delivered","cancelled"].includes(before.status)) throw new HttpError(409,"Order already closed");
+      if (body.revision != null && body.revision !== before.amendment_count) throw new HttpError(409,"Reload this order");
+      const dishes = await menu();
+      const lines = body.lines.map((l:{key:string;quantity:number;index?:number})=>{
+        const qty = Number(l.quantity);
+        if (!Number.isInteger(qty) || qty < 1 || qty > 50) throw new HttpError(400,"Invalid quantity");
+        const old = l.index != null ? ticket.lines[l.index] : ticket.lines.find(x=>String(x.dish)===l.key);
+        if (old && String(old.dish)===l.key) return {...old,qty};
+        const dish = dishes.find(x=>String(x.id)===l.key && x.available);
+        if (!dish) throw new HttpError(400,"Dish unavailable");
+        const [portion,price] = Object.entries(dish.prices).sort((a,b)=>a[1]-b[1])[0];
+        return {dish:dish.id,name:dish.name,portion,price,qty};
+      }) as Ticket["lines"];
+      const subtotal = lines.reduce((sum,l)=>sum+l.qty*l.price*100,0);
+      const pct = before.discount_reason?.match(/^([0-9.]+)%$/);
+      const discount = pct ? Math.round(subtotal*Number(pct[1])/100) : before.discount_paise;
+      let fee = ticket.deliveryFee ?? 0;
+      if (ticket.checkout?.mode === "delivery") {
+        const {getRules} = await import("@/lib/delivery-settings");
+        const {deliveryCharge} = await import("@/lib/ordering");
+        fee = deliveryCharge(subtotal/100,await getRules());
+      }
+      const totalPaise = subtotal - discount - before.loyalty_discount_paise + before.gst_paise + fee*100;
+      if (totalPaise < 0 || (before.loyalty_points_redeemed && subtotal < before.subtotal_paise))
+        throw new HttpError(409,"Cancel and rebook to change redeemed points");
+      if (before.cash_collected && totalPaise !== before.total_paise)
+        throw new HttpError(409,"Payment already recorded. Reconcile payment before changing the total.");
+      const patch = {subtotal_paise:subtotal,discount_paise:discount,total:totalPaise/100,total_paise:totalPaise,
+        amendment_count:before.amendment_count+1,updated_at:new Date().toISOString()};
+      if (ctx.admin) {
+        const {data} = await ctx.admin.from("orders").select("lines").eq("id",id).single().throwOnError();
+        const stored = Array.isArray(data!.lines) ? lines : {...data!.lines,items:lines,deliveryFee:fee};
+        await ctx.admin.from("orders").update({...patch,lines:stored}).eq("id",id).eq("status",ticket.status)
+          .eq("cash_collected",before.cash_collected).eq("amendment_count",before.amendment_count).select("id").single().throwOnError();
+      } else patchLocalOrder(id,{...patch,lines,deliveryFee:fee});
+      await audit(ctx,{orderId:id,action:"edit",from:String(before.total_paise),to:String(totalPaise)});
+      return {totalPaise};
+    },
     async accept(ctx, body) {
       const id = str(body.orderId ?? body.id, 64);
       const prepMinutes =
@@ -206,6 +245,8 @@ export const ordersHandler: Handler = {
     async decline(ctx, body) {
       const id = str(body.orderId ?? body.id, 64);
       const reason = optStr(body.reason, 200) ?? "Declined by restaurant";
+      const [pending] = id ? await loadRawOrders({id}) : [];
+      if (!pending || mapStatus(pending.status)!=="pending") throw new HttpError(409,"Order no longer pending");
       if (!id) throw new HttpError(400, "Order ID missing");
       const now = new Date().toISOString();
       await updateOrderRow(id, {
@@ -230,13 +271,22 @@ export const ordersHandler: Handler = {
       const passcode = str(body.passcode, 20);
       if (!id || !next) throw new HttpError(400, "Missing order status");
 
-      if (next === "cancelled") {
+      const flow = ["pending","confirmed","preparing","ready","delivered","cancelled"];
+      if (!flow.includes(next)) throw new HttpError(400,"Invalid status");
+      const [ticket] = await loadRawOrders({id});
+      if (!ticket) throw new HttpError(404,"Order not found");
+      const previous = mapStatus(ticket.status);
+      const undo = flow.indexOf(next) < flow.indexOf(previous);
+      if (undo) needRole(ctx,"owner","manager");
+      if (next === "cancelled" || undo) {
         const settings = await getSettings(ctx);
-        if (passcode && passcode !== settings.undo_passcode) {
+        if (!passcode || passcode !== settings.undo_passcode) {
           throw new HttpError(403, "Wrong passcode");
         }
       }
 
+      if (previous==="cancelled" && next!=="cancelled" && ticketToDOrder(ticket as Ticket & Record<string,unknown>,0).loyalty_points_redeemed)
+        throw new HttpError(409,"Points were refunded. Create a new order to redeem again.");
       const now = new Date().toISOString();
       const dbStatus = toDbStatus(next);
       const patch: Record<string, unknown> = { status: dbStatus, updated_at: now };

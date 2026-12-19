@@ -8,8 +8,12 @@ export type Dish = {
   image_url?: string | null;
   is_veg?: boolean | null;
   featured?: boolean;
+  track_stock?: boolean;
+  stock_qty?: number;
+  low_stock_threshold?: number | null;
+  par_level?: number | null;
 };
-export type DiningTable = { id: string; name: string };
+export type DiningTable = { id: string; name: string; seats?: number; section?: string | null; table_number?: number | null };
 export type Line = {
   dish: number;
   portion: string;

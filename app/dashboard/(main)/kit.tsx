@@ -127,9 +127,9 @@ export function useDash(): Dash {
 }
 export type { DMeta };
 
-const INR = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
+const INR = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 export const rs = (paise: number | null | undefined) =>
-  `₹${INR.format(Math.round(Number(paise || 0) / 100))}`;
+  `₹${INR.format(Number(paise || 0) / 100)}`;
 export function useHideSales() {
   const [hidden, setHidden] = useState(false);
   useEffect(() => {
@@ -786,7 +786,7 @@ function printHtml(title: string, body: string, printWindow?: Window | null) {
 }
 
 const plainRs = (paise: number) =>
-  Math.round(paise / 100).toLocaleString("en-IN");
+  (paise / 100).toLocaleString("en-IN");
 const printType = (type: DOrder["order_type"]) =>
   type === "delivery" ? "Delivery" : type === "dine-in" ? "Dine In" : "Pick Up";
 function printDate(iso: string) {

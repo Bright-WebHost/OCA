@@ -70,8 +70,8 @@ export const menuHandler: Handler = {
             ? Number(raw.low_stock_threshold)
             : null,
         par_level: raw.par_level != null ? Number(raw.par_level) : null,
-        stock_updated_at: null,
-        stock_updated_by: null,
+        stock_updated_at: raw.stock_updated_at as string || null,
+        stock_updated_by: raw.stock_updated_by as string || null,
         prices: d.prices,
       };
     });
@@ -80,17 +80,16 @@ export const menuHandler: Handler = {
     let ingredients: unknown[] = [];
     let recipes: unknown[] = [];
     if (ctx.admin) {
-      try {
+      {
         const [p, ing, rec] = await Promise.all([
           ctx.admin.from("promotions").select("*").order("sort_order"),
           ctx.admin.from("ingredients").select("*").order("name"),
           ctx.admin.from("recipes").select("*"),
         ]);
+        if (ing.error || rec.error) throw ing.error || rec.error;
         promotions = p.data ?? [];
         ingredients = ing.data ?? [];
-        recipes = rec.data ?? [];
-      } catch {
-        // tables optional until 03_dashboard_schema.sql is run
+        recipes = (rec.data ?? []).map(r=>({...r,menu_item_id:String(r.menu_item_id)}));
       }
     }
 
@@ -116,44 +115,33 @@ export const menuHandler: Handler = {
 
       if (!cloud && body.image) throw new HttpError(400, "Image uploads require Supabase storage.");
       const dishes = await menu();
-      if (id) {
-        const d = dishes.find((x) => x.id === id);
-        if (!d) throw new HttpError(404, "Dish not found");
-        const prices = { ...d.prices };
-        const firstKey = Object.keys(prices)[0] ?? "Regular";
-        prices[firstKey] = priceRupees;
-        const uploadedUrl = await uploadDishImage(body.image, id);
-        await editDish({ ...d, category, name, notes, prices, available, featured, is_veg: body.isVeg === undefined ? d.is_veg : isVeg });
-        if (cloud) {
-          const patch: Record<string, unknown> = {
-            category,
-            is_veg: isVeg,
-            featured,
-          };
-          if (uploadedUrl) patch.image_url = uploadedUrl;
-          await client().from("menu").update(patch).eq("id", id);
-        }
-      } else {
-        if (!cloud) {
-          addLocalDish({category, name, notes, prices: {Regular: priceRupees}, available, featured, is_veg: isVeg});
-          revalidatePath("/");
-          return {ok:true};
-        }
-        const nextId = Math.max(0, ...dishes.map((d) => d.id)) + 1;
-        const uploadedUrl = await uploadDishImage(body.image, nextId);
-        const { error } = await client().from("menu").insert({
-          id: nextId,
-          category,
-          name,
-          notes,
-          prices: { Regular: priceRupees },
-          available,
-          is_veg: isVeg,
-          featured,
-          image_url: uploadedUrl,
-        });
-        if (error) throw new HttpError(500, error.message);
-      }
+      const current = dishes.find(d=>d.id===id);
+      if (id && !current) throw new HttpError(404,"Dish not found");
+      const target = id ?? Math.max(0,...dishes.map(d=>d.id))+1;
+      const recipe = body.recipe ? JSON.parse(body.recipe) : null;
+      if (recipe && !cloud && recipe.length) throw new HttpError(400,"Recipes require Supabase");
+      const count = (v:unknown) => {
+        if (v == null || v === "") return null;
+        const qty = Number(v);
+        if (!Number.isSafeInteger(qty) || qty<0) throw new HttpError(400,"Enter a whole stock count");
+        return qty;
+      };
+      const prices = {...current?.prices};
+      prices[Object.keys(prices)[0] ?? "Regular"] = priceRupees;
+      const uploaded = await uploadDishImage(body.image,target);
+      if (body.image && !uploaded) throw new HttpError(400,"Image upload failed");
+      const row = {category,name,notes,prices,available,featured,is_veg:body.isVeg===undefined?current?.is_veg:isVeg,
+        ...(uploaded ? {image_url:uploaded} : {}),
+        ...(body.trackStock != null ? {
+          track_stock:String(body.trackStock)==="true",stock_qty:count(body.stockQty) ?? 0,
+          low_stock_threshold:count(body.lowStock),par_level:count(body.parLevel),
+          stock_updated_at:new Date().toISOString(),stock_updated_by:ctx.staff.name
+        } : {})};
+      if (cloud) {
+        const {error}=await client().rpc("oca_save_dish",{dish_id:target,creating:!id,fields:row,recipe});
+        if (error) throw new HttpError(400,error.message);
+      } else if (current) await editDish({...current,...row});
+      else addLocalDish(row);
       revalidatePath("/");
       return { ok: true };
     },
@@ -170,7 +158,7 @@ export const menuHandler: Handler = {
         const raw = d as unknown as Record<string, unknown>;
         const nextVal = !Boolean(raw.featured);
         if (cloud) {
-          await client().from("menu").update({ featured: nextVal }).eq("id", id);
+          await client().from("menu").update({ featured: nextVal }).eq("id", id).throwOnError();
         } else await editDish({...d, featured: nextVal});
         revalidatePath("/");
         return { ok: true, value: nextVal };
@@ -188,7 +176,7 @@ export const menuHandler: Handler = {
         await client()
           .from("menu")
           .delete()
-          .eq("id", Number(body.itemId ?? body.id));
+          .eq("id", Number(body.itemId ?? body.id)).select("id").single().throwOnError();
       } else removeLocalDish(Number(body.itemId ?? body.id));
       revalidatePath("/");
       return { ok: true };

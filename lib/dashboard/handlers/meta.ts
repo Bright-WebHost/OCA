@@ -19,7 +19,7 @@ export const metaHandler: Handler = {
     }
     return {
       branch: ctx.branch,
-      settings,
+      settings: Object.fromEntries(Object.entries(settings).filter(([key]) => !/passcode|webhook|shift_report_numbers/.test(key))),
       staff: {
         name: ctx.staff.name,
         email: ctx.staff.email,

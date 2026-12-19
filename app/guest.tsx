@@ -7,6 +7,7 @@ import {
   Bike,
   Briefcase,
   Check,
+  ChevronDown, LayoutGrid, ReceiptText, Search, UserRound, SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
   Home,
@@ -170,11 +171,15 @@ function dishDiet(d: Dish) {
 import { categoryArt, menuGroups } from "@/lib/catalog";
 
 export default function Guest({
+  brand,banners,images,
   phoneEnabled,
   dishes,
   table,
   rules,
 }: {
+  brand: Record<string,string>;
+  banners: Array<{id:string;title:string;description:string|null;image_url:string|null}>;
+  images:Record<string,string>;
   phoneEnabled: boolean;
   dishes: Dish[];
   table: DiningTable | null;
@@ -212,6 +217,15 @@ export default function Guest({
     ReturnType<typeof getTableBill>
   > | null>(null);
   const lock = useRef(false);
+  const categoryStrip = useRef<HTMLElement>(null);
+  function browseCategories(direction: number) {
+    const rail = categoryStrip.current;
+    if (rail) rail.scrollBy({left: direction * rail.clientWidth * .76, behavior:"smooth"});
+  }
+  function showPoster(index: number) {
+    const rail = banner.current;
+    if (rail) rail.scrollTo({left: index * rail.clientWidth, behavior:"smooth"});
+  }
   const banner = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
   const returnPanel = useRef<Panel>("menu");
@@ -549,7 +563,12 @@ export default function Guest({
   }
 
   const featured = dishes.filter(d => d.available && d.featured);
-  const picks = featured.length ? featured : [18,53,137,9,78,146].map(id => dishes.find(d => d.id === id && d.available)).filter((d): d is Dish => !!d);
+  // Keep staff selections first, then fill the display with available OCA specials.
+  const specials = [18, 53, 137, 9, 78, 146]
+    .map(id => dishes.find(d => d.id === id && d.available && !d.featured))
+    .filter((d): d is Dish => !!d);
+  const picks = [...featured, ...specials.slice(0, Math.max(0, 6 - featured.length))];
+  const posters = [...specials, ...featured].slice(0, 3);
   const shown = dishes.filter(
     (d) =>
       (!diet || dishDiet(d) === diet) &&
@@ -589,7 +608,7 @@ export default function Guest({
           onClick={() => detail(d, lines[0])}
           aria-label={"View " + d.name}
         >
-          {d.image_url && <span className="foodPhoto"><img src={d.image_url} alt="" loading="lazy" decoding="async" /></span>}
+          <span className="foodPhoto"><img src={foodPhoto(d.id)} alt="" loading="lazy" decoding="async" /></span>
           {dietLabel && (
             <span
               className={"dietMark " + (dietLabel === "Veg" ? "veg" : "meat")}
@@ -1258,75 +1277,34 @@ export default function Guest({
   // ══════════════════════════════════════════════════════════════════════════
 
   return (
-    <main id="browse-menu" className="wrap menuBody ttMenu">
-      <div className="menuSearchBar">
-        <button
-          aria-label="Choose order type"
-          onClick={() => go(table ? "history" : "service")}
-        >
-          ‹
-        </button>
-        <label>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <circle cx="10" cy="10" r="6.5" />
-            <path d="m15 15 6 6" />
-          </svg>
-          <input
-            type="search"
-            aria-label="Search the menu"
-            placeholder="Search in One Craving Away"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-          />
+    <main id="browse-menu" className="wrap menuBody ttMenu ocaMenu">
+      <header className="ocaHead">
+        <button aria-label="Back to order options" onClick={()=>go(table ? "history" : "service")}><ChevronLeft/></button>
+        <label className="ocaSearch">
+          <Search size={18} aria-hidden/>
+          <input type="search" aria-label="Search the menu" placeholder="Search in One Craving Away" value={q} onChange={e=>{search(e.target.value); setSlide(0);category("All"); window.scrollTo(0,0)}}/>
         </label>
-        <button
-          className="profileButton"
-          aria-label="Account"
-          onClick={() => {
-            returnPanel.current = "menu";
-            go("account");
-          }}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="19"
-            height="19"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="8" r="3" />
-            <path d="M5 20v-2c0-5 14-5 14 0v2" />
-          </svg>
-        </button>
-      </div>
-
+        <button className="ocaAccount" aria-label="Account" onClick={()=>{returnPanel.current="menu";go("account")}}><UserRound size={19}/><span>Profile</span></button>
+      </header>
       {!q && (
         <>
-          <header className="locationBand">
-            <img src="/oca.jpeg" alt="One Craving Away restaurant" />
-            <div>
-              <h1>One Craving Away</h1>
-              <p>Crafted for your cravings</p>
-              
-              <div className="serviceActions">
-                <button onClick={() => go(table ? "history" : "service")}>
-                  {label} · {table ? "View bill" : "Change"}
-                </button>
-                <button onClick={() => go("history")}>My orders</button>
-              </div>
-            </div>
-          </header>
-          {picks.length > 0 && <section className="dishShowcase" aria-label="Featured menu dishes">
+          <div className="ocaBrand">
+          <span className={brand.logo_url && brand.logo_url!=="/oca.jpeg" ? "ocaSeal uploaded" : "ocaSeal"}><img src={brand.logo_url || "/oca.jpeg"} alt=""/></span>
+          <div><h1>{brand.restaurant_name || "One Craving Away"}</h1>
+          <p>{brand.tagline || "Crafted for your cravings"}</p>
+          <div className="brandActions">
+        <button className="ocaMode" aria-label={table ? label+" View bill" : "Choose order type"} onClick={() => go(table ? "history" : "service")}>
+          {table || form.mode === "dinein" ? <Utensils size={16}/> : delivery ? <Bike size={17}/> : <ShoppingBag size={16}/>}
+          {label}{table && <>&middot; View bill</>}<ChevronDown size={14}/>
+        </button>
+        <button className="ocaOrders" aria-label="My orders" onClick={()=>go("history")}><ReceiptText size={19}/><span>My orders</span></button>
+          </div></div>
+        </div>
+          {banners.map(b=><article key={b.id} className="menuPromo">
+            {b.image_url && <img src={b.image_url} alt="" style={{width:"100%",display:"block"}}/>}
+            <strong>{b.title}</strong>{b.description && <p>{b.description}</p>}
+          </article>)}
+          {!banners.length && posters.length > 0 && <section className="dishShowcase" aria-label="Featured menu dishes">
             <div
               className="posterRail"
               ref={banner}
@@ -1336,10 +1314,12 @@ export default function Guest({
                   setSlide(Math.round(el.scrollLeft / el.clientWidth));
               }}
             >
-              {picks.slice(0, 3)
+              {posters
                 .map((d) => (
                   <button
                     className="dishPoster"
+                    data-short={d.name.replace(/^OCA Special /, "").length <= 7 || undefined}
+                    aria-label={"View featured " + d.name}
                     key={d.id}
                     onClick={() =>
                       detail(
@@ -1349,34 +1329,29 @@ export default function Guest({
                     }
                   >
                     <img
-                      src={foodPhoto(d.id)}
+                      className={d.id === 18 ? "wideBanner" : undefined}
+                      src={d.id === 18 ? "/oca-special-burger-banner.webp" : foodPhoto(d.id)}
                       alt=""
                     />
                     <span className="posterCaption">
-                      <small>{d.category}</small>
-                      <strong>{d.name}</strong>
-                      <b>
-                        {Object.keys(d.prices).length > 1 ? "From " : ""}₹
-                        {Math.min(...Object.values(d.prices))}
-                      </b>
+                      <small>{d.name.startsWith("OCA Special ") ? "OCA Special" : "House pick"}</small>
+                      <strong>{d.name.replace(/^OCA Special /, "")}</strong>
+                      <span className="posterDeal">
+                        <em>{Object.keys(d.prices).length > 1 ? "From" : "Just"}</em>
+                        <span>&#8377;</span>{Math.min(...Object.values(d.prices))}
+                      </span>
                     </span>
                   </button>
                 ))}
             </div>
             <div className="posterDots">
-              {picks.slice(0, 3).map(d => d.id)
+              {posters.map(d => d.id)
                 .map((id, i) => (
                   <button
                     key={id}
                     aria-label={"Show " + dish(id).name}
                     aria-pressed={slide === i}
-                    onClick={() => {
-                      const el = banner.current;
-                      el?.scrollTo({
-                        left: el.clientWidth * i,
-                        behavior: "smooth",
-                      });
-                    }}
+                    onClick={() => showPoster(i)}
                   />
                 ))}
             </div>
@@ -1384,17 +1359,19 @@ export default function Guest({
         </>
       )}
 
-      <nav className="categoryRail" aria-label="Jump to a menu section">
+      <div className="ocaCategories">
+        <button className="railArrow" aria-label="Previous categories" onClick={()=>browseCategories(-1)}><ChevronLeft size={19}/></button>
+      <nav ref={categoryStrip} className="categoryRail" aria-label="Jump to a menu section">
         <button aria-pressed={cat === "All"} onClick={() => jump("All")}>
-          <img src="/oca.jpeg" alt="" />
-          <span>All</span>
+          <span className="allIcon"><LayoutGrid size={24}/></span>
+          <span>All dishes</span>
         </button>
         {categories
           .filter((c) => shown.some((d) => d.category === c))
           .map((c) => (
             <button key={c} aria-pressed={cat === c} onClick={() => jump(c)}>
               <img
-                src={foodPhoto(dishes.find((d) => d.category === c)!.id)}
+                src={images[c] || foodPhoto(dishes.find((d) => d.category === c)!.id)}
                 alt=""
                 loading="lazy"
               />
@@ -1402,16 +1379,18 @@ export default function Guest({
             </button>
           ))}
       </nav>
+      <button className="railArrow" aria-label="More categories" onClick={()=>browseCategories(1)}><ChevronRight size={19}/></button>
+      </div>
 
       <div className="ttToolbar">
-        <button onClick={() => go("category")}>☷ Categories ▾</button>
+        <button onClick={() => go("category")}><SlidersHorizontal size={15}/> Categories <ChevronDown size={14}/></button>
         {["Veg", "Non-veg"].map((v) => (
           <button
             key={v}
             aria-pressed={diet === v}
             onClick={() => setDiet(diet === v ? "" : v)}
           >
-            {v}
+            <span className={"dietMark "+(v==="Veg"?"veg":"meat")}/>{v}
           </button>
         ))}
       </div>
@@ -1432,7 +1411,7 @@ export default function Guest({
           </p>
         )}
         {!q && !diet && cat === "All" && picks.length > 0 && (
-          <section className="productSection">
+          <section className="productSection favourites">
             <h3>Recommended</h3>
             <div className="foodGrid">
               {picks.map(renderCard)}
@@ -1444,7 +1423,7 @@ export default function Guest({
           return (
             items.length > 0 && (
               <section id={"section-" + c} className="productSection" key={c}>
-                <h3>{c}</h3>
+                <h3>{c} <small>{items.length}</small></h3>
                 <div className="foodGrid">{items.map(renderCard)}</div>
               </section>
             )
@@ -1454,6 +1433,7 @@ export default function Guest({
 
       
 
+      {!count && panel === "menu" && <button className="menuShortcut" onClick={()=>go("category")}><Utensils size={19}/>Menu</button>}
       {/* Cart dock */}
       <AnimatePresence>
         {count > 0 && panel === "menu" && (

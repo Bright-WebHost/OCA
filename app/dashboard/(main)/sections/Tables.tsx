@@ -44,13 +44,13 @@ export function useFloor() {
 
   const startRound = (t: DTable, s?: DSession) => { setOpenId(null); go('pos', { orderType: 'dine-in', table: t.table_number, phone: s?.phone ? phoneShort(s.phone) : '', name: s?.customer_name ?? '' }) }
 
-  const closeTab = (t: DTable, s: DSession) => setModal(<CloseTab t={t} s={s} total={totalOf(s)} onClose={close} onDone={async (amount, phone, inv, print) => {
+  const closeTab = (t: DTable, s: DSession) => setModal(<CloseTab t={t} s={s} total={roundsOf(s).filter(o=>!o.cash_collected).reduce((a,o)=>a+o.total_paise,0)} onClose={close} onDone={async (amount, phone, inv, print) => {
     try {
       await api.post('tables', 'close', { sessionId: s.id, amountPaise: amount, phone, sendInvoice: inv })
       toast(`Table ${t.table_number} closed · ${rs(amount)}`)
       close(); setOpenId(null)
       const first = roundsOf(s)[0]
-      if (print && first) printReceipt({ ...first, items: roundsOf(s).flatMap((o) => o.items), total_paise: amount, subtotal_paise: roundsOf(s).reduce((x, o) => x + o.subtotal_paise, 0), gst_paise: roundsOf(s).reduce((x, o) => x + o.gst_paise, 0), cash_collected: true }, branch, settings)
+      if (print && first) printReceipt({ ...first, items: roundsOf(s).flatMap((o) => o.items), total_paise: totalOf(s), discount_paise: roundsOf(s).reduce((x,o)=>x+o.discount_paise,0), loyalty_discount_paise: roundsOf(s).reduce((x,o)=>x+o.loyalty_discount_paise,0), subtotal_paise: roundsOf(s).reduce((x, o) => x + o.subtotal_paise, 0), gst_paise: roundsOf(s).reduce((x, o) => x + o.gst_paise, 0), cash_collected: true }, branch, settings)
       window.dispatchEvent(new Event('fk-orders-changed'))
       void reload()
     } catch (e) { toast(e instanceof Error ? e.message : 'Could not close the table') }
@@ -167,7 +167,7 @@ function CloseTab({ t, s, total, onClose, onDone }: { t: DTable; s: DSession; to
   return (
     <Modal onClose={onClose}>
       <h3>Close table {t.table_number}</h3>
-      <div className="ctot"><span>Total</span><span>{rs(total)}</span></div>
+      <div className="ctot"><span>Outstanding</span><span>{rs(total)}</span></div>
       <label className="lbl">Amount received (₹)</label>
       <input className="f2" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       <label className="lbl">WhatsApp number for the invoice</label>
