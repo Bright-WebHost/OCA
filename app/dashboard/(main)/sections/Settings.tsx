@@ -6,7 +6,7 @@ import type { SettingKey } from '@/lib/dashboard/settings'
 import { ROLE_LABEL, type StaffRole } from '@/lib/dashboard/access'
 import { Img, Loading, Modal, Switch, todayIST, useDash, useLoad } from '../kit'
 
-interface Banner { id: string; title: string; description: string | null; image_url: string | null; is_active: boolean; starts_at: string | null; ends_at: string | null }
+import { liveBanner, type Banner } from "@/lib/banners"
 interface StaffRow { user_id: string; name: string | null; email: string | null; role: StaffRole; branch_id: string | null; is_active: boolean }
 interface SettingsData {
   branch: DBranch; settings: Record<SettingKey, string>; me: string
@@ -69,12 +69,12 @@ export default function Settings() {
           <input type="file" accept="image/*" style={{ maxWidth: 190, fontSize: 11 }} onChange={(e) => void upload('categoryImage', e.target.files?.[0], { categoryId: c.id })} /></div>)}
       </details>
 
-      <div className="panel"><h3>Banners (customer app carousel)</h3><p className="asub" style={{ marginTop: -6 }}>Every active banner rotates on the ordering page. Add as many as you like.</p>
+      <div className="panel"><h3>Banners (customer app carousel)</h3><p className="asub" style={{ marginTop: -6 }}>Use Edit to change a banner or turn it off. Built-in banners link to dishes and use their current prices.</p>
         {data.promotions.length ? data.promotions.map((p) => {
-          const today = todayIST(), live = p.is_active && (!p.starts_at || p.starts_at <= today) && (!p.ends_at || p.ends_at >= today)
-          return <div className="bannerrow" key={p.id}><Img src={p.image_url} /><div className="grow">{p.title}<span>{live ? '🟢 Live now' : p.is_active ? '⏳ Scheduled / expired' : '⏸ Inactive'}{p.starts_at ? ` · from ${p.starts_at}` : ''}{p.ends_at ? ` to ${p.ends_at}` : ''}</span></div>
+          const live = liveBanner(p, todayIST())
+          return <div className="bannerrow" key={p.id}><Img src={p.image_url} /><div className="grow">{p.title}<span>{p.dishId && 'Built-in / '}{p.unavailable ? 'Dish unavailable' : live ? '🟢 Live now' : p.is_active ? '⏳ Scheduled / expired' : '⏸ Inactive'}{p.starts_at ? ` · from ${p.starts_at}` : ''}{p.ends_at ? ` to ${p.ends_at}` : ''}</span></div>
             <button className="btn sm ghost" onClick={() => setModal(<BannerModal b={p} onClose={close} onSaved={() => { close(); void reload() }} />)}>Edit</button>
-            <button className="btn sm ghost danger" onClick={() => setModal(<Modal onClose={close}><h3>Delete this banner?</h3><p>{p.title}</p><div className="mrow"><button onClick={close}>Cancel</button><button className="x" onClick={async () => { close(); try { await api.post('settings', 'deleteBanner', { id: p.id }); toast('Banner deleted'); void reload() } catch (e) { fail(e) } }}>Delete</button></div></Modal>)}>Delete</button></div>
+            {!p.dishId && <button className="btn sm ghost danger" onClick={() => setModal(<Modal onClose={close}><h3>Delete this banner?</h3><p>{p.title}</p><div className="mrow"><button onClick={close}>Cancel</button><button className="x" onClick={async () => { close(); try { await api.post('settings', 'deleteBanner', { id: p.id }); toast('Banner deleted'); void reload() } catch (e) { fail(e) } }}>Delete</button></div></Modal>)}>Delete</button>}</div>
         }) : <div className="none">No banners yet</div>}
         <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={() => setModal(<BannerModal b={null} onClose={close} onSaved={() => { close(); void reload() }} />)}>+ Add banner</button>
       </div>

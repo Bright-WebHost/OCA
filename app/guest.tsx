@@ -1,5 +1,6 @@
 "use client";
 
+import type { Banner } from "@/lib/banners";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -178,7 +179,7 @@ export default function Guest({
   rules,
 }: {
   brand: Record<string,string>;
-  banners: Array<{id:string;title:string;description:string|null;image_url:string|null}>;
+  banners: Banner[];
   images:Record<string,string>;
   phoneEnabled: boolean;
   dishes: Dish[];
@@ -568,7 +569,7 @@ export default function Guest({
     .map(id => dishes.find(d => d.id === id && d.available && !d.featured))
     .filter((d): d is Dish => !!d);
   const picks = [...featured, ...specials.slice(0, Math.max(0, 6 - featured.length))];
-  const posters = [...specials, ...featured].slice(0, 3);
+
   const shown = dishes.filter(
     (d) =>
       (!diet || dishDiet(d) === diet) &&
@@ -1300,11 +1301,7 @@ export default function Guest({
         <button className="ocaOrders" aria-label="My orders" onClick={()=>go("history")}><ReceiptText size={19}/><span>My orders</span></button>
           </div></div>
         </div>
-          {banners.map(b=><article key={b.id} className="menuPromo">
-            {b.image_url && <img src={b.image_url} alt="" style={{width:"100%",display:"block"}}/>}
-            <strong>{b.title}</strong>{b.description && <p>{b.description}</p>}
-          </article>)}
-          {!banners.length && posters.length > 0 && <section className="dishShowcase" aria-label="Featured menu dishes">
+          {banners.length > 0 && <section className="dishShowcase" aria-label="Menu banners">
             <div
               className="posterRail"
               ref={banner}
@@ -1314,13 +1311,23 @@ export default function Guest({
                   setSlide(Math.round(el.scrollLeft / el.clientWidth));
               }}
             >
-              {posters
-                .map((d) => (
+              {banners.map(b => {
+                const d = b.dishId ? dish(b.dishId) : undefined;
+                if (!d || b.description || b.title.length > 24) {
+                  const content = <>
+                    {b.image_url && <img src={b.image_url} alt="" />}
+                    <span><strong>{b.title}{d && <> &middot; &#8377;{Math.min(...Object.values(d.prices))}</>}</strong>{b.description && <span>{b.description}</span>}</span>
+                  </>;
+                  return d ? (
+                    <button className="menuPromo" key={b.id} onClick={() => detail(d, cart.find(l => l.dish === d.id))}>{content}</button>
+                  ) : <article className="menuPromo" key={b.id}>{content}</article>;
+                }
+                return (
                   <button
                     className="dishPoster"
-                    data-short={d.name.replace(/^OCA Special /, "").length <= 7 || undefined}
-                    aria-label={"View featured " + d.name}
-                    key={d.id}
+                    data-short={b.title.replace(/^OCA Special /, "").length <= 7 || undefined}
+                    aria-label={"View featured " + b.title}
+                    key={b.id}
                     onClick={() =>
                       detail(
                         d,
@@ -1330,26 +1337,26 @@ export default function Guest({
                   >
                     <img
                       className={d.id === 18 ? "wideBanner" : undefined}
-                      src={d.id === 18 ? "/oca-special-burger-banner.webp" : foodPhoto(d.id)}
+                      src={b.image_url || foodPhoto(d.id)}
                       alt=""
                     />
                     <span className="posterCaption">
-                      <small>{d.name.startsWith("OCA Special ") ? "OCA Special" : "House pick"}</small>
-                      <strong>{d.name.replace(/^OCA Special /, "")}</strong>
+                      <small>{b.title.startsWith("OCA Special ") ? "OCA Special" : "House pick"}</small>
+                      <strong>{b.title.replace(/^OCA Special /, "")}</strong>
                       <span className="posterDeal">
                         <em>{Object.keys(d.prices).length > 1 ? "From" : "Just"}</em>
                         <span>&#8377;</span>{Math.min(...Object.values(d.prices))}
                       </span>
                     </span>
                   </button>
-                ))}
+                );
+              })}
             </div>
             <div className="posterDots">
-              {posters.map(d => d.id)
-                .map((id, i) => (
+              {banners.length > 1 && banners.map((b, i) => (
                   <button
-                    key={id}
-                    aria-label={"Show " + dish(id).name}
+                    key={b.id}
+                    aria-label={"Show " + b.title}
                     aria-pressed={slide === i}
                     onClick={() => showPoster(i)}
                   />

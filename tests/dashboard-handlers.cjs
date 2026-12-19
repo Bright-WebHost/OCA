@@ -37,6 +37,7 @@ function load(name) {
 for (const key of ["access","settings","server"]) mocks["@/lib/dashboard/"+key]=load(key);
 mocks["@/lib/dashboard/server"].getSettings=async()=>mocks["@/lib/dashboard/settings"].SETTING_DEFAULTS;
 mocks["./server"]=mocks["@/lib/dashboard/server"];
+mocks["@/lib/banners"]=load("../banners");
 mocks["../media"]=load("media");
 mocks["./contacts"]=load("handlers/contacts");
 async function act(domain,name,body) {
@@ -57,6 +58,19 @@ async function act(domain,name,body) {
   await act("expenses","add",{amount:"123.75",date:"2026-10-10",category:"Test"});
   assert.equal(writes[0].row.expense_date,"2026-10-10");
   assert.equal(writes[0].row.amount_paise,12375);
+  const {menuBanners,liveBanner}=mocks["@/lib/banners"];
+  const dishes=[{id:18,name:"OCA Special Burger",available:true}];
+  const [burger]=menuBanners([],dishes);
+  assert.equal(burger.image_url,"/oca-special-burger-banner.webp");
+  await act("settings","banner",{id:burger.id,title:"Burger",isActive:"false"});
+  assert.equal(writes[0].key,"upsert");
+  const merged=menuBanners([writes[0].row,{id:"custom",is_active:true}],dishes);
+  assert.equal(merged.length,2);
+  assert.deepEqual(merged.filter(b=>liveBanner(b,"2026-12-19")).map(b=>b.id),["custom"]);
+  assert.equal(merged[1].title,"Burger");
+  assert.equal(merged[1].image_url,burger.image_url);
+  assert.equal(liveBanner({...burger,starts_at:"2027-01-01"},"2026-12-19"),false);
+  assert.equal(liveBanner({...burger,unavailable:true},"2026-12-19"),false);
   await act("settings","save",{name:"New",opensAt:"09:00",settings:{restaurant_name:"Old"}});
   const settings=Object.fromEntries(writes[0].row.map(r=>[r.key,r.value]));
   assert.equal(settings.restaurant_name,"New");

@@ -1,3 +1,4 @@
+import { defaultBanner, menuBanners, type Banner } from "@/lib/banners";
 import { categoryImages, ownerDb, saveSetting, upload } from "../media";
 import { getRules, setRules } from "@/lib/delivery-settings";
 import { menu } from "@/lib/store";
@@ -23,27 +24,24 @@ export const settingsHandler: Handler = {
     }));
 
     let staff: unknown[] = [];
-    let promotions: unknown[] = [];
+    let promotions: Banner[] = [];
     if (ctx.admin) {
-      try {
-        const [st, pr] = await Promise.all([
-          ctx.admin
-            .from("staff")
-            .select("id, name, email, role, is_active"),
-          ctx.admin.from("promotions").select("*").order("sort_order"),
-        ]);
-        staff = (st.data ?? []).map((r) => ({
-          user_id: r.id,
-          name: r.name,
-          email: r.email,
-          role: r.role,
-          branch_id: null,
-          is_active: r.is_active ?? true,
-        }));
-        promotions = pr.data ?? [];
-      } catch {
-        // ignore
-      }
+      const [st, pr] = await Promise.all([
+        ctx.admin
+          .from("staff")
+          .select("id, name, email, role, is_active"),
+        ctx.admin.from("promotions").select("*").order("sort_order"),
+      ]);
+      staff = (st.data ?? []).map((r) => ({
+        user_id: r.id,
+        name: r.name,
+        email: r.email,
+        role: r.role,
+        branch_id: null,
+        is_active: r.is_active ?? true,
+      }));
+      if (pr.error) throw pr.error;
+      promotions = pr.data ?? [];
     }
     return {
       branch: ctx.branch,
@@ -52,7 +50,7 @@ export const settingsHandler: Handler = {
       pincodes,
       staff,
       categories,
-      promotions,
+      promotions: menuBanners(promotions, dishes),
     };
   },
   actions: {
@@ -70,10 +68,13 @@ export const settingsHandler: Handler = {
       const payload = {title,description:str(b.description,500),starts_at:b.startsAt||null,ends_at:b.endsAt||null,
         is_active:String(b.isActive)==="true",...(b.image?{image_url:await upload(ctx,b.image)}:{})};
       const db = ownerDb(ctx).from("promotions");
-      await (b.id ? db.update(payload).eq("id",b.id) : db.insert(payload)).select("id").single().throwOnError();
+      const write = defaultBanner(b.id) ? db.upsert({id:b.id, ...payload})
+        : b.id ? db.update(payload).eq("id",b.id) : db.insert(payload);
+      await write.select("id").single().throwOnError();
       return {ok:true};
     },
     async deleteBanner(ctx,b) {
+      if (defaultBanner(b.id)) throw new HttpError(400,"Deactivate built-in banners using Edit");
       await ownerDb(ctx).from("promotions").delete().eq("id",b.id).select("id").single().throwOnError();
       return {ok:true};
     },
