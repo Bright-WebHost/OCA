@@ -66,6 +66,7 @@ export function ticketToDOrder(t: Ticket & Record<string, unknown>, idx: number)
     status: mapStatus(t.status),
     order_type: orderType,
     source: (raw.source as DOrder["source"]) ?? "web",
+    from_table: orderType === "dine-in" && mode !== "dinein",
     payment_method: String(raw.payment_method ?? "cash"),
     subtotal_paise: subtotalPaise,
     gst_paise: Number(raw.gst_paise ?? 0),

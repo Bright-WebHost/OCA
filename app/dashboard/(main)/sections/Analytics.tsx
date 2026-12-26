@@ -5,7 +5,10 @@ import type { DCustomer, DOrder } from '@/lib/dashboard/types'
 import { dayKeyIST, downloadCsv, Empty, esc, inBounds, ist, Loading, Modal, phoneShort, printHtml, RangeChips, rangeBounds, rs, todayIST, typeLabel, useDash, useIsMobile, useLoad, type Range } from '../kit'
 
 const TYPES: Array<[string, string, string]> = [['dine-in', 'Dine-in', '#5b3fbf'], ['delivery', 'Delivery', '#ec1c23'], ['pickup', 'Takeaway', '#f5a623']]
-const SOURCES: Array<[string, string, string]> = [['pos', 'Counter (POS)', '#1c1414'], ['web', 'Menu link', '#ec1c23'], ['whatsapp', 'WhatsApp chat', '#f5a623']]
+const SOURCES: Array<[string, string, string]> = [['pos', 'Counter (POS)', '#1c1414'], ['whatsapp', 'WhatsApp', '#16a34a'], ['qr', 'Table QR', '#f5a623'], ['web', 'Website', '#ec1c23']]
+/** Where an order came from. Table QR orders are saved as 'web'; from_table tells them apart (table_number is also filled for walk-ins). */
+const sourceOf = (o: DOrder) => (o.source === 'web' && o.from_table ? 'qr' : o.source)
+const sourceLabel = (o: DOrder) => SOURCES.find(([k]) => k === sourceOf(o))?.[1] ?? o.source
 interface AggSale { id: string; platform: string; amount_paise: number; sale_date: string; created_at: string }
 
 function inDayRange(day: string, b: { start: number; end: number }) {
@@ -104,8 +107,8 @@ export default function Analytics() {
       <div className="legend">{d.map((x) => <div key={x.l}><i style={{ background: x.c }} />{x.l}<b>{x.n}</b></div>)}</div></div>
   })()
 
-  const hbars = (defs: Array<[string, string, string]>, key: 'source' | 'order_type', valueOf: (rows: DOrder[]) => number, fmt: (rows: DOrder[]) => string) => {
-    const list = defs.map(([k, l, c]) => ({ l, c, rows: live.filter((o) => o[key] === k) })).filter((x) => x.rows.length)
+  const sourceBars = (valueOf: (rows: DOrder[]) => number, fmt: (rows: DOrder[]) => string) => {
+    const list = SOURCES.map(([k, l, c]) => ({ l, c, rows: live.filter((o) => sourceOf(o) === k) })).filter((x) => x.rows.length)
     const max = Math.max(1, ...list.map((x) => valueOf(x.rows)))
     return list.length ? list.map((x) => <div className="hbar-row" key={x.l}><span className="hbar-label">{x.l}</span><div className="hbar-track"><div className="hbar-fill" style={{ width: `${Math.max(4, Math.round((valueOf(x.rows) / max) * 100))}%`, background: x.c }} /></div><span className="hbar-val">{fmt(x.rows)}</span></div>)
       : <Empty icon="🌐" text="No orders in this range" />
@@ -132,7 +135,7 @@ export default function Analytics() {
             {top.length ? top.map(([n, q]) => <tr key={n}><td><b>{n}</b></td><td><span className="countchip">{q}</span></td></tr>) : <tr><td colSpan={2}><div className="none">No orders in this range</div></td></tr>}
           </tbody></table></div>
         <div className="anacard"><h4>Sales by Day <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="daypill">{days} DAY{days === 1 ? '' : 'S'}</span>
-          <button className="expbtn" onClick={() => downloadCsv(`oca-orders-${range}.csv`, [['Order Number', 'Type', 'Source', 'Status', 'Total (₹)', 'Created At (IST)'], ...live.map((o) => [o.order_number, typeLabel(o.order_type), o.source, o.status, o.total_paise / 100, ist(o.created_at)])])}>Export</button></span></h4>
+          <button className="expbtn" onClick={() => downloadCsv(`oca-orders-${range}.csv`, [['Order Number', 'Type', 'Source', 'Status', 'Total (₹)', 'Created At (IST)'], ...live.map((o) => [o.order_number, typeLabel(o.order_type), sourceLabel(o), o.status, o.total_paise / 100, ist(o.created_at)])])}>Export</button></span></h4>
           {dayKeys.length ? <>{trend}<div className="bars">{dayKeys.map((k) => <div className="bcol" key={k} title={`${k} · ${rs(byDay.get(k))}`}><div className="bfill" style={{ height: `${Math.max(3, Math.round((byDay.get(k)! / maxDay) * 100))}%` }} /><span className="blbl">{new Date(`${k}T00:00:00+05:30`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' })}</span></div>)}</div></> : <Empty icon="📈" text="No orders in this range" />}
         </div>
       </div>
@@ -148,7 +151,7 @@ export default function Analytics() {
               : <tr><td colSpan={5}><div className="none">No cancelled orders in this period</div></td></tr>}
           </tbody></table></div>}
       </div>
-      <div className="anacard"><h4>Where Orders Came From</h4>{hbars(SOURCES, 'source', (r) => r.reduce((s, o) => s + o.total_paise, 0), (r) => `${rs(r.reduce((s, o) => s + o.total_paise, 0))} · ${r.length}`)}</div>
+      <div className="anacard"><h4>Where Orders Came From</h4>{sourceBars((r) => r.reduce((s, o) => s + o.total_paise, 0), (r) => `${rs(r.reduce((s, o) => s + o.total_paise, 0))} · ${r.length}`)}</div>
       <div className="anacard"><h4>Customers · New vs. Returning</h4><p className="asub">Based on the filter above</p>
         {phones.size ? <>
           <div className="ov-pills" style={{ marginBottom: 16 }}>
@@ -161,7 +164,7 @@ export default function Analytics() {
             <div className="stat"><span>Returning orders</span><b>{ordRet.length}</b></div><div className="stat"><span>Avg order · returning</span><b>{rs(aov(ordRet))}</b></div>
           </div>
           <p className="asub" style={{ margin: '0 0 8px' }}>Returning-customer share by channel, this range</p>
-          {hbars(SOURCES, 'source', (r) => r.length, (r) => `${r.filter(isRepeat).length}/${r.length} repeat`)}
+          {sourceBars((r) => r.length, (r) => `${r.filter(isRepeat).length}/${r.length} repeat`)}
         </> : <Empty icon="👥" text="No customers in this range" />}
       </div>
       <div className="anacard"><h4>Customer Loyalty</h4><p className="asub">All time, not limited by the filter above</p>

@@ -29,6 +29,8 @@ export interface DOrder {
   status: OrderStatus;
   order_type: OrderType;
   source: "web" | "pos" | "whatsapp";
+  /** Ordered at a real table (table QR or POS table), not a walk-in dine-in from the menu page. */
+  from_table?: boolean;
   payment_method: string;
   subtotal_paise: number;
   gst_paise: number;
